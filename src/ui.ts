@@ -18,10 +18,29 @@ function save() { const p = P(); if (p) p.updatedAt = nowISO(); clearTimeout(sav
 function log(text: string) { const p = P(); if (p) { p.activity.unshift({ id: uid('a_'), at: nowISO(), text }); if (p.activity.length > 400) p.activity.length = 400; } }
 function toast(msg: string) { const t = $('#toast'); t.textContent = msg; t.classList.add('on'); clearTimeout((t as any)._h); (t as any)._h = setTimeout(() => t.classList.remove('on'), 2600); }
 
+// ---------- file import helpers (shared by pack, change set and project import) ----------
+let IMPORT_FILE: { name: string; text: string } | null = null;
+const looksLikeName = (t: string) => !/^[\[{]/.test(t) && /\.[a-z0-9]{2,12}$/i.test(t) && t.length < 400;
+async function readImportFile(file: File) {
+  try { const t = await file.text(); IMPORT_FILE = { name: file.name, text: t };
+    const ta = document.getElementById('impTxt') as HTMLTextAreaElement | null; if (ta) ta.value = t;
+    let lab = document.getElementById('impName'); const fi = document.getElementById('impFile');
+    if (!lab && fi) { lab = document.createElement('p'); lab.id = 'impName'; lab.className = 'small ok-txt'; fi.insertAdjacentElement('afterend', lab); }
+    if (lab) lab.textContent = `Loaded ${file.name} (${Math.max(1, Math.round(t.length / 1024))} KB) — ready.`;
+  } catch { toast('Could not read that file.'); }
+}
+function importText(r: any): { text?: string; err?: string } {
+  let t = String(r?.json || '').trim();
+  if (IMPORT_FILE && (!t || looksLikeName(t) || t === IMPORT_FILE.name)) t = IMPORT_FILE.text.trim();
+  if (!t) return { err: 'Nothing to import. Use Choose file to pick the file.' };
+  if (looksLikeName(t)) return { err: `The box contains the file name (“${t}”), not the file's contents. Click Choose file and pick the file instead — or drag the file onto the box.` };
+  return { text: t };
+}
+
 // ---------- dialogs (alert/confirm/prompt are blocked in the artifact frame) ----------
 function dialog(title: string, body: string, ok = 'OK', danger = false, wide = false): Promise<Record<string, any> | null> {
   return new Promise(res => {
-    const m = $('#modal');
+    const m = $('#modal'); if (/<input type="file" id="impFile"/.test(body)) IMPORT_FILE = null;
     m.innerHTML = `<div class="dlg${wide ? ' wide' : ''}" role="dialog" aria-modal="true" aria-labelledby="dlgT"><form id="dlgF"><h2 id="dlgT">${esc(title)}</h2><div class="dlgB">${body}</div><p class="err" id="dlgE"></p>
       <div class="row end"><button type="button" class="btn ghost" data-x>Cancel</button>${ok ? `<button class="btn ${danger ? 'danger' : 'gold'}" id="dlgOk">${esc(ok)}</button>` : ''}</div></form></div>`;
     m.classList.add('on');

@@ -13,9 +13,9 @@ async function showExport(name: string, json: string, ext = '.tdplan.json') {
 async function copyText(t: string) { try { await navigator.clipboard.writeText(t); toast('Copied to clipboard'); } catch { toast('Copy blocked — select the text and copy manually'); } }
 
 async function importFlow() {
-  const r = await dialog('Import project', `<p class="muted small">Choose a <code>.tdplan.json</code> file or paste exported JSON. A full backup imports every project it contains.</p><input type="file" id="impFile" accept=".json,application/json" aria-label="Choose file"><textarea name="json" id="impTxt" rows="8" placeholder="…or paste JSON here"></textarea>`, 'Import', false, true);
+  const r = await dialog('Import project', `<p class="muted small">Choose a <code>.tdplan.json</code> file or paste exported JSON. A full backup imports every project it contains.</p><input type="file" id="impFile" accept=".json,application/json" aria-label="Choose file"><textarea name="json" id="impTxt" rows="8" placeholder="…or paste the file contents here (or drag the file onto this box)"></textarea>`, 'Import', false, true);
   if (!r) return;
-  const txt = (r.json || '').trim(); if (!txt) { toast('Nothing to import.'); return; }
+  const it = importText(r); if (it.err) { await dialog('Nothing imported', `<p>${esc(it.err)}</p>`, ''); return; } const txt = it.text!;
   let data: any; try { data = JSON.parse(txt); } catch (e: any) { await dialog('Import rejected', `<p>The text is not valid JSON.</p><p class="small muted">${esc(e.message)}</p>`, ''); return; }
   const list = data && data.kind === 'TD-PLAN-BACKUP' && Array.isArray(data.projects) ? data.projects : [data];
   const errs: string[] = []; const ok: any[] = [];
@@ -139,7 +139,7 @@ document.addEventListener('change', (e) => {
   const id = el.id;
   if (id === 'projSel') { S.activeId = el.value; UI.sel.clear(); UI.f = {}; UI.space = 'all'; save(); render(); return; }
   if (id === 'spaceSel') { UI.space = el.value; render(); return; }
-  if (id === 'impFile' && el.files?.[0]) { el.files[0].text().then(t => { ($('#impTxt') as HTMLTextAreaElement).value = t; }); return; }
+  if (id === 'impFile' && el.files?.[0]) { readImportFile(el.files[0]); return; }
   const map: any = { clgroup: 'group', clst: 'st', cldept: 'dept', clsec: 'sec', dst: 'dst', issF: 'iss' };
   if (map[id]) { UI.f[map[id]] = el.value; render(); return; }
   const cks: any = { clcrit: 'crit', clover: 'over', clna: 'hideNA', cldone: 'hideDone' };
@@ -160,6 +160,10 @@ document.addEventListener('input', (e) => {
 });
 function route() { const h = (location.hash || '#dashboard').slice(1); UI.view = h || 'dashboard'; UI.nav = false; render(); window.scrollTo?.(0, 0); if (UI.view === 'workflow' && UI.hlMs) { document.getElementById('ms-' + UI.hlMs)?.scrollIntoView({ block: 'center' }); } }
 window.addEventListener('hashchange', route);
+// pasting or dropping a file onto an import box reads the file, not its name
+document.addEventListener('paste', (e: ClipboardEvent) => { const t = e.target as HTMLElement; if (t?.id !== 'impTxt') return; const f = e.clipboardData?.files?.[0]; if (f) { e.preventDefault(); readImportFile(f); } });
+document.addEventListener('dragover', (e: DragEvent) => { if ((e.target as HTMLElement)?.id === 'impTxt') e.preventDefault(); });
+document.addEventListener('drop', (e: DragEvent) => { const t = e.target as HTMLElement; if (t?.id !== 'impTxt') return; const f = e.dataTransfer?.files?.[0]; if (f) { e.preventDefault(); readImportFile(f); } });
 
 (async function boot() {
   try { const c = (window as any).claude; if (c?.use) c.use('downloads').then((d: any) => { DL = d; }).catch(() => { }); } catch { }

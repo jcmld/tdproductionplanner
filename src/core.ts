@@ -1,5 +1,5 @@
 // TD PLAN — data model, persistence, project factory and calculations (no DOM here)
-const APP_VERSION = '1.5.1';
+const APP_VERSION = '1.5.2';
 const SCHEMA_VERSION = 2;
 
 const uid = (p = ''): string => p + (crypto && (crypto as any).randomUUID ? (crypto as any).randomUUID() : Date.now().toString(36) + Math.random().toString(36).slice(2));

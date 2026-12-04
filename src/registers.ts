@@ -285,9 +285,9 @@ function viewImport() {
   return pageHead('Import Center', 'Stage production information as proposed changes, review each one, then apply. Claude extracts documents you upload in chat into a change set; you can also stage your own CSV.', `<button class="btn gold" data-act="csImport">Stage change set (JSON)</button><button class="btn" data-act="csCsv">Stage CSV</button>`) + list + review;
 }
 async function csImport() {
-  const r = await dialog('Stage change set', `<p class="muted small">Choose a <code>.changeset.json</code> file or paste it.</p><input type="file" id="impFile" accept=".json,application/json" aria-label="Choose file"><textarea name="json" id="impTxt" rows="8" placeholder="…or paste JSON"></textarea>`, 'Stage', false, true);
-  if (!r || !r.json.trim()) return;
-  let cs: any; try { cs = JSON.parse(r.json); } catch (e: any) { await dialog('Change set rejected', `<p>Not valid JSON.</p><p class="small muted">${esc(e.message)}</p>`, ''); return; }
+  const r = await dialog('Stage change set', `<p class="muted small">Choose a <code>.changeset.json</code> file or paste it.</p><input type="file" id="impFile" accept=".json,application/json" aria-label="Choose file"><textarea name="json" id="impTxt" rows="8" placeholder="…or paste the file contents here (or drag the file onto this box)"></textarea>`, 'Stage', false, true);
+  if (!r) return; const it = importText(r); if (it.err) { await dialog('Nothing staged', `<p>${esc(it.err)}</p>`, ''); return; }
+  let cs: any; try { cs = JSON.parse(it.text!); } catch (e: any) { await dialog('Change set rejected', `<p>Not valid JSON.</p><p class="small muted">${esc(e.message)}</p>`, ''); return; }
   const errs = validateChangeset(cs); if (errs.length) { await dialog('Change set rejected', `<ul>${errs.map(e => `<li>${esc(e)}</li>`).join('')}</ul>`, ''); return; }
   S.changesets ||= [];
   if (S.changesets.some((c: any) => c.id === cs.id)) { toast('That change set is already staged.'); UI.cs = cs.id; render(); return; }

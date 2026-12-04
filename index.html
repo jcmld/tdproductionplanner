@@ -85,6 +85,7 @@ input.h{font-size:16px;font-weight:600;background:transparent;border-color:trans
 table.grid td{min-width:34px}table.grid tr.tot td,table.grid tr.tot th{border-top:2px solid var(--line)}
 ul.sched{list-style:none;margin:0;padding:0}ul.sched li{display:grid;grid-template-columns:110px minmax(0,1fr) auto;gap:10px;padding:6px 0;border-bottom:1px solid #2a2c31;align-items:start}ul.sched li.dim{opacity:.6}.tm{font-variant-numeric:tabular-nums;color:var(--gold);white-space:nowrap}section.day.hl{border-color:var(--gold)}
 @media(max-width:600px){ul.sched li{grid-template-columns:80px minmax(0,1fr)}ul.sched li>span:last-child{grid-column:2}}
+.ok-txt{color:#a9d3b0}
 details.gd{margin-top:6px;color:var(--mut)}details.gd summary{cursor:pointer;color:var(--gold)}details.gd p{margin:4px 0}details.gd .rc{width:18px;height:18px;font-size:10px}
 pre.code{background:var(--in);border:1px solid var(--line);border-radius:6px;padding:10px;overflow-x:auto;font-size:12px}
 #modal{position:fixed;inset:0;background:rgba(0,0,0,.6);display:none;align-items:flex-start;justify-content:center;padding:6vh 14px;z-index:100;overflow:auto}#modal.on{display:flex}
@@ -195,7 +196,7 @@ const EXPECTED_COUNTS = { 'Event Details': 3, 'Venue Details': 5, 'Production Pa
 // Source-defined RACI counts (spec section 11). Only the 17 TD-Responsible rows are known from the spec.
 const RACI_EXPECTED = { R: 17, C: 16, I: 1, A: 0, total: 34 };
 // TD PLAN — data model, persistence, project factory and calculations (no DOM here)
-const APP_VERSION = '1.5.1';
+const APP_VERSION = '1.5.2';
 const SCHEMA_VERSION = 2;
 const uid = (p = '') => p + (crypto && crypto.randomUUID ? crypto.randomUUID() : Date.now().toString(36) + Math.random().toString(36).slice(2));
 const nowISO = () => new Date().toISOString();
@@ -598,12 +599,17 @@ function viewPackPanel() {
     <div class="row wrap">${p && p.templateVersion !== k.version ? `<button class="btn sm gold" data-act="packApply">Apply to ${esc(p.name)}</button>` : ''}<button class="btn sm" data-act="packLoad">Load a different pack</button><button class="btn sm ghost danger" data-act="packRemove">Remove pack</button></div>`;
 }
 async function packLoad() {
-    const r = await dialog('Load source template pack', `<p class="muted small">Choose the <code>.json</code> pack or paste it. It is stored in this browser only.</p><input type="file" id="impFile" accept=".json,application/json" aria-label="Choose file"><textarea name="json" id="impTxt" rows="6" placeholder="…or paste JSON"></textarea>`, 'Load', false, true);
-    if (!r || !r.json.trim())
+    const r = await dialog('Load source template pack', `<p class="muted small">Choose the <code>.json</code> pack or paste it. It is stored in this browser only.</p><input type="file" id="impFile" accept=".json,application/json" aria-label="Choose file"><textarea name="json" id="impTxt" rows="6" placeholder="…or paste the file contents here (or drag the file onto this box)"></textarea>`, 'Load', false, true);
+    if (!r)
         return;
+    const it = importText(r);
+    if (it.err) {
+        await dialog('Nothing loaded', `<p>${esc(it.err)}</p>`, '');
+        return;
+    }
     let k;
     try {
-        k = JSON.parse(r.json);
+        k = JSON.parse(it.text);
     }
     catch (e) {
         await dialog('Pack rejected', `<p>Not valid JSON.</p><p class="small muted">${esc(e.message)}</p>`, '');
@@ -842,10 +848,47 @@ function log(text) { const p = P(); if (p) {
         p.activity.length = 400;
 } }
 function toast(msg) { const t = $('#toast'); t.textContent = msg; t.classList.add('on'); clearTimeout(t._h); t._h = setTimeout(() => t.classList.remove('on'), 2600); }
+// ---------- file import helpers (shared by pack, change set and project import) ----------
+let IMPORT_FILE = null;
+const looksLikeName = (t) => !/^[\[{]/.test(t) && /\.[a-z0-9]{2,12}$/i.test(t) && t.length < 400;
+async function readImportFile(file) {
+    try {
+        const t = await file.text();
+        IMPORT_FILE = { name: file.name, text: t };
+        const ta = document.getElementById('impTxt');
+        if (ta)
+            ta.value = t;
+        let lab = document.getElementById('impName');
+        const fi = document.getElementById('impFile');
+        if (!lab && fi) {
+            lab = document.createElement('p');
+            lab.id = 'impName';
+            lab.className = 'small ok-txt';
+            fi.insertAdjacentElement('afterend', lab);
+        }
+        if (lab)
+            lab.textContent = `Loaded ${file.name} (${Math.max(1, Math.round(t.length / 1024))} KB) — ready.`;
+    }
+    catch {
+        toast('Could not read that file.');
+    }
+}
+function importText(r) {
+    let t = String(r?.json || '').trim();
+    if (IMPORT_FILE && (!t || looksLikeName(t) || t === IMPORT_FILE.name))
+        t = IMPORT_FILE.text.trim();
+    if (!t)
+        return { err: 'Nothing to import. Use Choose file to pick the file.' };
+    if (looksLikeName(t))
+        return { err: `The box contains the file name (“${t}”), not the file's contents. Click Choose file and pick the file instead — or drag the file onto the box.` };
+    return { text: t };
+}
 // ---------- dialogs (alert/confirm/prompt are blocked in the artifact frame) ----------
 function dialog(title, body, ok = 'OK', danger = false, wide = false) {
     return new Promise(res => {
         const m = $('#modal');
+        if (/<input type="file" id="impFile"/.test(body))
+            IMPORT_FILE = null;
         m.innerHTML = `<div class="dlg${wide ? ' wide' : ''}" role="dialog" aria-modal="true" aria-labelledby="dlgT"><form id="dlgF"><h2 id="dlgT">${esc(title)}</h2><div class="dlgB">${body}</div><p class="err" id="dlgE"></p>
       <div class="row end"><button type="button" class="btn ghost" data-x>Cancel</button>${ok ? `<button class="btn ${danger ? 'danger' : 'gold'}" id="dlgOk">${esc(ok)}</button>` : ''}</div></form></div>`;
         m.classList.add('on');
@@ -1967,12 +2010,17 @@ function viewImport() {
     return pageHead('Import Center', 'Stage production information as proposed changes, review each one, then apply. Claude extracts documents you upload in chat into a change set; you can also stage your own CSV.', `<button class="btn gold" data-act="csImport">Stage change set (JSON)</button><button class="btn" data-act="csCsv">Stage CSV</button>`) + list + review;
 }
 async function csImport() {
-    const r = await dialog('Stage change set', `<p class="muted small">Choose a <code>.changeset.json</code> file or paste it.</p><input type="file" id="impFile" accept=".json,application/json" aria-label="Choose file"><textarea name="json" id="impTxt" rows="8" placeholder="…or paste JSON"></textarea>`, 'Stage', false, true);
-    if (!r || !r.json.trim())
+    const r = await dialog('Stage change set', `<p class="muted small">Choose a <code>.changeset.json</code> file or paste it.</p><input type="file" id="impFile" accept=".json,application/json" aria-label="Choose file"><textarea name="json" id="impTxt" rows="8" placeholder="…or paste the file contents here (or drag the file onto this box)"></textarea>`, 'Stage', false, true);
+    if (!r)
         return;
+    const it = importText(r);
+    if (it.err) {
+        await dialog('Nothing staged', `<p>${esc(it.err)}</p>`, '');
+        return;
+    }
     let cs;
     try {
-        cs = JSON.parse(r.json);
+        cs = JSON.parse(it.text);
     }
     catch (e) {
         await dialog('Change set rejected', `<p>Not valid JSON.</p><p class="small muted">${esc(e.message)}</p>`, '');
@@ -2356,14 +2404,15 @@ catch {
     toast('Copy blocked — select the text and copy manually');
 } }
 async function importFlow() {
-    const r = await dialog('Import project', `<p class="muted small">Choose a <code>.tdplan.json</code> file or paste exported JSON. A full backup imports every project it contains.</p><input type="file" id="impFile" accept=".json,application/json" aria-label="Choose file"><textarea name="json" id="impTxt" rows="8" placeholder="…or paste JSON here"></textarea>`, 'Import', false, true);
+    const r = await dialog('Import project', `<p class="muted small">Choose a <code>.tdplan.json</code> file or paste exported JSON. A full backup imports every project it contains.</p><input type="file" id="impFile" accept=".json,application/json" aria-label="Choose file"><textarea name="json" id="impTxt" rows="8" placeholder="…or paste the file contents here (or drag the file onto this box)"></textarea>`, 'Import', false, true);
     if (!r)
         return;
-    const txt = (r.json || '').trim();
-    if (!txt) {
-        toast('Nothing to import.');
+    const it = importText(r);
+    if (it.err) {
+        await dialog('Nothing imported', `<p>${esc(it.err)}</p>`, '');
         return;
     }
+    const txt = it.text;
     let data;
     try {
         data = JSON.parse(txt);
@@ -2728,7 +2777,7 @@ document.addEventListener('change', (e) => {
         return;
     }
     if (id === 'impFile' && el.files?.[0]) {
-        el.files[0].text().then(t => { $('#impTxt').value = t; });
+        readImportFile(el.files[0]);
         return;
     }
     const map = { clgroup: 'group', clst: 'st', cldept: 'dept', clsec: 'sec', dst: 'dst', issF: 'iss' };
@@ -2798,6 +2847,19 @@ function route() { const h = (location.hash || '#dashboard').slice(1); UI.view =
     document.getElementById('ms-' + UI.hlMs)?.scrollIntoView({ block: 'center' });
 } }
 window.addEventListener('hashchange', route);
+// pasting or dropping a file onto an import box reads the file, not its name
+document.addEventListener('paste', (e) => { const t = e.target; if (t?.id !== 'impTxt')
+    return; const f = e.clipboardData?.files?.[0]; if (f) {
+    e.preventDefault();
+    readImportFile(f);
+} });
+document.addEventListener('dragover', (e) => { if (e.target?.id === 'impTxt')
+    e.preventDefault(); });
+document.addEventListener('drop', (e) => { const t = e.target; if (t?.id !== 'impTxt')
+    return; const f = e.dataTransfer?.files?.[0]; if (f) {
+    e.preventDefault();
+    readImportFile(f);
+} });
 (async function boot() {
     try {
         const c = window.claude;

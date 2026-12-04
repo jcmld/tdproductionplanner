@@ -54,9 +54,9 @@ function viewPackPanel() {
     <div class="row wrap">${p && p.templateVersion !== k.version ? `<button class="btn sm gold" data-act="packApply">Apply to ${esc(p.name)}</button>` : ''}<button class="btn sm" data-act="packLoad">Load a different pack</button><button class="btn sm ghost danger" data-act="packRemove">Remove pack</button></div>`;
 }
 async function packLoad() {
-  const r = await dialog('Load source template pack', `<p class="muted small">Choose the <code>.json</code> pack or paste it. It is stored in this browser only.</p><input type="file" id="impFile" accept=".json,application/json" aria-label="Choose file"><textarea name="json" id="impTxt" rows="6" placeholder="…or paste JSON"></textarea>`, 'Load', false, true);
-  if (!r || !r.json.trim()) return;
-  let k: any; try { k = JSON.parse(r.json); } catch (e: any) { await dialog('Pack rejected', `<p>Not valid JSON.</p><p class="small muted">${esc(e.message)}</p>`, ''); return; }
+  const r = await dialog('Load source template pack', `<p class="muted small">Choose the <code>.json</code> pack or paste it. It is stored in this browser only.</p><input type="file" id="impFile" accept=".json,application/json" aria-label="Choose file"><textarea name="json" id="impTxt" rows="6" placeholder="…or paste the file contents here (or drag the file onto this box)"></textarea>`, 'Load', false, true);
+  if (!r) return; const it = importText(r); if (it.err) { await dialog('Nothing loaded', `<p>${esc(it.err)}</p>`, ''); return; }
+  let k: any; try { k = JSON.parse(it.text!); } catch (e: any) { await dialog('Pack rejected', `<p>Not valid JSON.</p><p class="small muted">${esc(e.message)}</p>`, ''); return; }
   const errs = validatePack(k); if (errs.length) { await dialog('Pack rejected', `<ul>${errs.map(e => `<li>${esc(e)}</li>`).join('')}</ul>`, ''); return; }
   S.templatePack = k; S.templatePackAt = nowISO();
   if (k.guide) { if (!S.lists.businessTypes.length) S.lists.businessTypes = k.guide.businessTypes.map((x: any) => x.term); if (!S.lists.opportunity.length) S.lists.opportunity = k.guide.opportunity.map((x: any) => x.term); }
