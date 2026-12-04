@@ -207,3 +207,32 @@ Tests were run with Playwright in headless Chromium against the built app (`test
 - First release: Foundation scope as listed in section 1.
 - In-viewer file saves for JSON and CSV exports.
 - Fixed: importing a copy now opens the copy.
+
+## Release 1.1.0 (2026-12-04): Live Production Pilot
+
+Built for the first live production pilot. The production data itself is kept outside this repository.
+
+**Added:**
+
+- **Import Center.** Change sets in JSON, or CSV staging, are held for review. Each proposal can be accepted, edited, deferred or rejected. A proposal that would change an approved or accepted record is held for individual review and needs a reason.
+- **Production registers,** all built on one shared register engine:
+  - Scope & Equipment, with separate technical approval, procurement, availability, PO and installation fields
+  - Vendors, with quotation and PO status
+  - Rider & Exceptions, with artist acceptance kept separate from venue, safety and engineering approval
+  - Drawings & Documents, classified into 11 document types with traceability
+- **Year-over-year comparison.** Flags additions, items missing from the current year, quantity changes, vendor changes, duplicates and unverified items. Historical items can be copied to the current year as Preliminary.
+- **Assignments view,** with shared owners split by person and proposed owners flagged.
+- **Dashboard section for production records,** with department, vendor, status and owner filters. It shows:
+  - Open assignments and assignments by person
+  - Equipment to verify, pending quotations and outstanding purchase orders
+  - Labor confirmation and drawing status
+  - Rider compliance and approved exceptions
+  - Critical roadblocks and department readiness
+- **New project fields:** featured artist, and the current phase as stated.
+- **Three new reports:** Assignments by Person; Scope and Equipment Status; Rider Compliance and Exceptions.
+- **Schema v2,** with migration from v1 on load and import.
+
+**Tests:**
+
+- `test/v11.py`: 18 of 18 pass
+- `test/acceptance.py` (regression): 27 of 27 pass

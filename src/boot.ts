@@ -110,6 +110,10 @@ const ACTIONS: Record<string, (el: HTMLElement) => any> = {
   srcImport: () => sourceImport(),
 };
 
+Object.assign(ACTIONS, REG_ACTIONS, {
+  aPerson: (el: HTMLElement) => { (UI.af ||= {}).person = el.dataset.k; location.hash = 'assignments'; render(); },
+  drillP: (el: HTMLElement) => { const k = el.dataset.k; if (k === 'asg') { UI.af = { open: true }; location.hash = 'assignments'; } else if (k === 'draw') location.hash = 'deliverables'; else if (k === 'road') { UI.af = { st: 'Blocked' }; location.hash = 'assignments'; } render(); },
+});
 // ---------- event wiring ----------
 document.addEventListener('click', (e) => {
   const el = (e.target as HTMLElement).closest('[data-act]') as HTMLElement; if (!el) { if (UI.nav && !(e.target as HTMLElement).closest('#nav')) { UI.nav = false; document.body.classList.remove('navOpen'); } return; }
@@ -119,6 +123,11 @@ document.addEventListener('click', (e) => {
 document.addEventListener('change', (e) => {
   const el = e.target as HTMLInputElement;
   if (el.dataset.b) return bindField(el);
+  if (el.dataset.rf && el.tagName === 'SELECT') { const [k, f] = el.dataset.rf.split(':'); ((UI.rf ||= {})[k] ||= {})[f] = el.value; render(); return; }
+  const dmap: any = { dfDept: 'dept', dfVendor: 'vendor', dfSt: 'st', aPersonSel: 'person', aDept: 'dept', aSt: 'st' };
+  if (dmap[el.id]) { const o = el.id.startsWith('df') ? (UI.df ||= {}) : (UI.af ||= {}); o[dmap[el.id]] = el.value; render(); return; }
+  if (el.id === 'aOpen') { (UI.af ||= {}).open = el.checked; render(); return; }
+  if (el.id === 'csF') { UI.csF = el.value; render(); return; }
   const a = el.dataset.actChange; const p = P();
   if (a === 'done') { const t = p.tasks.find((x: any) => x.id === el.dataset.id); changeStatus('t', t, el.checked ? 'Complete' : 'In Progress'); return; }
   if (a === 'sel') { el.checked ? UI.sel.add(el.dataset.id) : UI.sel.delete(el.dataset.id); render(); return; }
@@ -142,6 +151,8 @@ document.addEventListener('input', (e) => {
   const q: any = { clq: 'q', dq: 'dq' };
   if (q[el.id]) { UI.f[q[el.id]] = el.value; render(); return; }
   if (el.id === 'projQ') { UI.projQ = el.value; render(); return; }
+  if (el.dataset.rf && el.tagName === 'INPUT') { const [k, f] = el.dataset.rf.split(':'); ((UI.rf ||= {})[k] ||= {})[f] = el.value; render(); return; }
+  if (el.id === 'dfOwner') { (UI.df ||= {}).owner = el.value; render(); return; }
   if (el.dataset.actInput === 'depFilter') { const v = el.value.toLowerCase(); el.parentElement!.querySelectorAll<HTMLElement>('[data-n]').forEach(l => l.style.display = l.dataset.n!.includes(v) ? '' : 'none'); }
 });
 function route() { const h = (location.hash || '#dashboard').slice(1); UI.view = h || 'dashboard'; UI.nav = false; render(); window.scrollTo?.(0, 0); if (UI.view === 'workflow' && UI.hlMs) { document.getElementById('ms-' + UI.hlMs)?.scrollIntoView({ block: 'center' }); } }
@@ -150,7 +161,7 @@ window.addEventListener('hashchange', route);
 (async function boot() {
   try { const c = (window as any).claude; if (c?.use) c.use('downloads').then((d: any) => { DL = d; }).catch(() => { }); } catch { }
   const saved = await Store.open();
-  if (saved && Array.isArray(saved.projects)) { S.projects = saved.projects.map(migrate); S.activeId = saved.activeId; S.lists = saved.lists || S.lists; S.prefs = saved.prefs || {}; }
+  if (saved && Array.isArray(saved.projects)) { S.projects = saved.projects.map(migrate); S.activeId = saved.activeId; S.lists = saved.lists || S.lists; S.prefs = saved.prefs || {}; S.changesets = saved.changesets || []; }
   if (!S.projects.length) { const d = demoProject(); S.projects.push(d); S.activeId = d.id; save(); }
   if (!S.projects.some((p: any) => p.id === S.activeId)) S.activeId = S.projects[0]?.id || null;
   route();

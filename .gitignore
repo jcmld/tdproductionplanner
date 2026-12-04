@@ -3,3 +3,5 @@ node_modules/
 *.tdplan.json
 .DS_Store
 src/*.js
+*.changeset.json
+production-data/

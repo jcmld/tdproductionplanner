@@ -1,6 +1,6 @@
 // TD PLAN — data model, persistence, project factory and calculations (no DOM here)
-const APP_VERSION = '1.0.0';
-const SCHEMA_VERSION = 1;
+const APP_VERSION = '1.1.0';
+const SCHEMA_VERSION = 2;
 
 const uid = (p = ''): string => p + (crypto && (crypto as any).randomUUID ? (crypto as any).randomUUID() : Date.now().toString(36) + Math.random().toString(36).slice(2));
 const nowISO = () => new Date().toISOString();
@@ -62,6 +62,7 @@ function blankProject(name = 'New Production'): any {
     status: 'Planning', archived: false, repo: '', notes: '', reportRev: 'A', createdAt: nowISO(), updatedAt: nowISO(),
     spaces: [], tasks: newTasks(), deliverables: newDeliverables(), milestones: newMilestones(), raci: newRaci(),
     issues: [], activity: [], customSections: [], demo: false,
+    artist: '', phaseLabel: '', elements: [], vendors: [], rider: [], documents: [],
   };
 }
 
@@ -78,7 +79,11 @@ function duplicateProject(src: any): any {
   });
   p.deliverables.forEach((d: any) => { d.spaceId = d.spaceId ? map[d.spaceId] || null : null; if (d.status !== 'Not Applicable') d.status = 'Not Started'; d.assignee = ''; d.due = ''; d.events = []; d.history = []; d.revision = ''; d.approver = ''; });
   p.milestones.forEach((m: any) => { m.techStatus = 'Not Started'; m.approval = null; m.owner = ''; m.due = ''; m.history = []; });
-  p.issues = []; p.activity = [{ id: uid('a_'), at: nowISO(), text: `Duplicated from "${src.name}" as a clean template` }];
+  p.issues = []; p.rider = []; p.documents = []; p.artist = ''; p.phaseLabel = '';
+  (p.elements || []).forEach((e: any) => { e.id = uid('el_'); Object.assign(e, { status: 'Preliminary', techApproval: 'Not Assessed', procurement: 'Not Started', availability: 'Unknown', po: '', installed: 'Not Started', owner: '', sourceDocId: '', history: [] }); });
+  const vmap: Record<string, string> = {}; (p.vendors || []).forEach((v: any) => { const n = uid('ve_'); vmap[v.id] = n; v.id = n; Object.assign(v, { quoteStatus: 'None', quoteRef: '', poStatus: 'Not Submitted', po: '', owner: '', history: [] }); });
+  (p.elements || []).forEach((e: any) => { e.vendorId = vmap[e.vendorId] || ''; });
+  p.activity = [{ id: uid('a_'), at: nowISO(), text: `Duplicated from "${src.name}" as a clean template` }];
   return p;
 }
 
@@ -156,6 +161,7 @@ function validateProject(p: any): string[] {
   if (!p.id || typeof p.id !== 'string') e.push('Missing project id.');
   if (!p.name || typeof p.name !== 'string') e.push('Missing event name.');
   ['spaces','tasks','deliverables','milestones','raci','issues','activity'].forEach(k => { if (!Array.isArray(p[k])) e.push(`"${k}" must be a list.`); });
+  ['elements','vendors','rider','documents'].forEach(k => { if (p[k] !== undefined && !Array.isArray(p[k])) e.push(`"${k}" must be a list.`); });
   if (e.length) return e;
   const spaces = new Set(p.spaces.map((s: any) => s.id)), tasks = new Set(p.tasks.map((t: any) => t.id)), dels = new Set(p.deliverables.map((d: any) => d.id)), ms = new Set(p.milestones.map((m: any) => m.id));
   p.tasks.forEach((t: any) => {
@@ -169,7 +175,11 @@ function validateProject(p: any): string[] {
   p.deliverables.forEach((d: any) => { if (d.spaceId && !spaces.has(d.spaceId)) e.push(`Deliverable ${d.id} references a missing show space.`); });
   return e.slice(0, 12);
 }
-function migrate(p: any): any { if (!p.schemaVersion) p.schemaVersion = 1; /* future: step migrations by version */ return p; }
+function migrate(p: any): any {
+  if (!p.schemaVersion) p.schemaVersion = 1;
+  if (p.schemaVersion < 2) { ['elements', 'vendors', 'rider', 'documents'].forEach(k => { if (!Array.isArray(p[k])) p[k] = []; }); p.artist ??= ''; p.phaseLabel ??= ''; p.schemaVersion = 2; }
+  return p;
+}
 
 // remap all IDs so an imported copy never collides with an existing project
 function reidentify(p: any) { const map: Record<string, string> = {}; const c = clone(p); c.id = uid('p_');
@@ -178,6 +188,8 @@ function reidentify(p: any) { const map: Record<string, string> = {}; const c = 
   c.tasks.forEach((t: any) => { if (t.spaceId) t.spaceId = map[t.spaceId]; t.deps = t.deps.map((d: string) => map[d]); });
   c.deliverables.forEach((d: any) => { if (d.spaceId) d.spaceId = map[d.spaceId]; });
   c.issues.forEach((i: any) => { if (i.spaceId) i.spaceId = map[i.spaceId]; if (i.relatedTask) i.relatedTask = map[i.relatedTask] || null; i.id = uid('i_'); });
+  ['vendors', 'documents', 'elements', 'rider'].forEach(k => (c[k] || []).forEach((r: any) => { map[r.id] = uid(k.slice(0, 2) + '_'); r.id = map[r.id]; }));
+  ['elements', 'rider'].forEach(k => (c[k] || []).forEach((r: any) => { if (r.vendorId) r.vendorId = map[r.vendorId] || ''; if (r.sourceDocId) r.sourceDocId = map[r.sourceDocId] || ''; }));
   return c; }
 
 // ---------- persistence: IndexedDB, then localStorage, else memory ----------

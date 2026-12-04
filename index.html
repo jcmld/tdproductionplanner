@@ -77,6 +77,8 @@ input.h{font-size:16px;font-weight:600;background:transparent;border-color:trans
 .tags{display:flex;gap:4px;flex-wrap:wrap;margin-top:3px}
 .bulk{display:flex;gap:8px;align-items:center;flex-wrap:wrap;background:#26221a;border:1px solid #6b5a35;border-radius:6px;padding:8px 10px;margin-bottom:10px}
 .rc{display:inline-grid;place-items:center;width:24px;height:24px;border-radius:5px;font-weight:700;font-size:12px}.rR{background:var(--gold);color:#17140c}.rC{background:#2f3b4d;color:#c8d8ee}.rI{background:#33353b}.rA{background:#4b2c2a;color:#f5aaa3}
+
+.people{display:grid;grid-template-columns:repeat(auto-fill,minmax(200px,1fr));gap:8px}.pp{background:var(--in);border:1px solid var(--line);border-radius:6px;padding:9px 11px;text-align:left;cursor:pointer;display:flex;flex-direction:column;gap:2px}.pp span{font-size:12px;color:var(--mut)}.pp.on,.pp:hover{border-color:var(--gold)}.pp i{font-style:normal}
 pre.code{background:var(--in);border:1px solid var(--line);border-radius:6px;padding:10px;overflow-x:auto;font-size:12px}
 #modal{position:fixed;inset:0;background:rgba(0,0,0,.6);display:none;align-items:flex-start;justify-content:center;padding:6vh 14px;z-index:100;overflow:auto}#modal.on{display:flex}
 .dlg{background:var(--panel);border:1px solid var(--line);border-radius:10px;width:min(480px,100%);padding:18px}.dlg.wide{width:min(820px,100%)}.dlg h2{margin:0 0 12px;font-size:18px;color:var(--gold)}.dlgB{max-height:65vh;overflow:auto}.dlgB textarea{margin-top:6px}
@@ -186,8 +188,8 @@ const EXPECTED_COUNTS = { 'Event Details': 3, 'Venue Details': 5, 'Production Pa
 // Source-defined RACI counts (spec section 11). Only the 17 TD-Responsible rows are known from the spec.
 const RACI_EXPECTED = { R: 17, C: 16, I: 1, A: 0, total: 34 };
 // TD PLAN — data model, persistence, project factory and calculations (no DOM here)
-const APP_VERSION = '1.0.0';
-const SCHEMA_VERSION = 1;
+const APP_VERSION = '1.1.0';
+const SCHEMA_VERSION = 2;
 const uid = (p = '') => p + (crypto && crypto.randomUUID ? crypto.randomUUID() : Date.now().toString(36) + Math.random().toString(36).slice(2));
 const nowISO = () => new Date().toISOString();
 const clone = (o) => JSON.parse(JSON.stringify(o));
@@ -257,6 +259,7 @@ function blankProject(name = 'New Production') {
         status: 'Planning', archived: false, repo: '', notes: '', reportRev: 'A', createdAt: nowISO(), updatedAt: nowISO(),
         spaces: [], tasks: newTasks(), deliverables: newDeliverables(), milestones: newMilestones(), raci: newRaci(),
         issues: [], activity: [], customSections: [], demo: false,
+        artist: '', phaseLabel: '', elements: [], vendors: [], rider: [], documents: [],
     };
 }
 // ---------- project duplication (clean template) ----------
@@ -286,6 +289,14 @@ function duplicateProject(src) {
         d.status = 'Not Started'; d.assignee = ''; d.due = ''; d.events = []; d.history = []; d.revision = ''; d.approver = ''; });
     p.milestones.forEach((m) => { m.techStatus = 'Not Started'; m.approval = null; m.owner = ''; m.due = ''; m.history = []; });
     p.issues = [];
+    p.rider = [];
+    p.documents = [];
+    p.artist = '';
+    p.phaseLabel = '';
+    (p.elements || []).forEach((e) => { e.id = uid('el_'); Object.assign(e, { status: 'Preliminary', techApproval: 'Not Assessed', procurement: 'Not Started', availability: 'Unknown', po: '', installed: 'Not Started', owner: '', sourceDocId: '', history: [] }); });
+    const vmap = {};
+    (p.vendors || []).forEach((v) => { const n = uid('ve_'); vmap[v.id] = n; v.id = n; Object.assign(v, { quoteStatus: 'None', quoteRef: '', poStatus: 'Not Submitted', po: '', owner: '', history: [] }); });
+    (p.elements || []).forEach((e) => { e.vendorId = vmap[e.vendorId] || ''; });
     p.activity = [{ id: uid('a_'), at: nowISO(), text: `Duplicated from "${src.name}" as a clean template` }];
     return p;
 }
@@ -384,6 +395,8 @@ function validateProject(p) {
         e.push('Missing event name.');
     ['spaces', 'tasks', 'deliverables', 'milestones', 'raci', 'issues', 'activity'].forEach(k => { if (!Array.isArray(p[k]))
         e.push(`"${k}" must be a list.`); });
+    ['elements', 'vendors', 'rider', 'documents'].forEach(k => { if (p[k] !== undefined && !Array.isArray(p[k]))
+        e.push(`"${k}" must be a list.`); });
     if (e.length)
         return e;
     const spaces = new Set(p.spaces.map((s) => s.id)), tasks = new Set(p.tasks.map((t) => t.id)), dels = new Set(p.deliverables.map((d) => d.id)), ms = new Set(p.milestones.map((m) => m.id));
@@ -405,8 +418,18 @@ function validateProject(p) {
         e.push(`Deliverable ${d.id} references a missing show space.`); });
     return e.slice(0, 12);
 }
-function migrate(p) { if (!p.schemaVersion)
-    p.schemaVersion = 1; /* future: step migrations by version */ /* future: step migrations by version */ return p; }
+function migrate(p) {
+    if (!p.schemaVersion)
+        p.schemaVersion = 1;
+    if (p.schemaVersion < 2) {
+        ['elements', 'vendors', 'rider', 'documents'].forEach(k => { if (!Array.isArray(p[k]))
+            p[k] = []; });
+        p.artist ?? (p.artist = '');
+        p.phaseLabel ?? (p.phaseLabel = '');
+        p.schemaVersion = 2;
+    }
+    return p;
+}
 // remap all IDs so an imported copy never collides with an existing project
 function reidentify(p) {
     const map = {};
@@ -421,6 +444,10 @@ function reidentify(p) {
     c.issues.forEach((i) => { if (i.spaceId)
         i.spaceId = map[i.spaceId]; if (i.relatedTask)
         i.relatedTask = map[i.relatedTask] || null; i.id = uid('i_'); });
+    ['vendors', 'documents', 'elements', 'rider'].forEach(k => (c[k] || []).forEach((r) => { map[r.id] = uid(k.slice(0, 2) + '_'); r.id = map[r.id]; }));
+    ['elements', 'rider'].forEach(k => (c[k] || []).forEach((r) => { if (r.vendorId)
+        r.vendorId = map[r.vendorId] || ''; if (r.sourceDocId)
+        r.sourceDocId = map[r.sourceDocId] || ''; }));
     return c;
 }
 // ---------- persistence: IndexedDB, then localStorage, else memory ----------
@@ -581,7 +608,7 @@ const pctTxt = (d, t) => t ? `${Math.round(d / t * 100)}%` : 'Not Applicable';
 const bar = (d, t) => `<div class="bar" role="progressbar" aria-valuenow="${t ? Math.round(d / t * 100) : 0}"><i style="width:${t ? d / t * 100 : 0}%"></i></div>`;
 let saveTimer = null;
 function save() { const p = P(); if (p)
-    p.updatedAt = nowISO(); clearTimeout(saveTimer); saveTimer = setTimeout(() => Store.save({ projects: S.projects, activeId: S.activeId, lists: S.lists, prefs: S.prefs }), 250); }
+    p.updatedAt = nowISO(); clearTimeout(saveTimer); saveTimer = setTimeout(() => Store.save({ projects: S.projects, activeId: S.activeId, lists: S.lists, prefs: S.prefs, changesets: S.changesets || [] }), 250); }
 function log(text) { const p = P(); if (p) {
     p.activity.unshift({ id: uid('a_'), at: nowISO(), text });
     if (p.activity.length > 400)
@@ -723,9 +750,10 @@ function bindField(el) {
 }
 // ---------- shell ----------
 const NAV = [
-    ['projects', 'Projects', ''], ['dashboard', 'Dashboard', ''], ['setup', 'Event Setup', ''], ['spaces', 'Show Spaces', ''], ['workflow', 'Production Workflow', ''],
-    ['deliverables', 'TD Deliverables', ''], ['checklist', 'Master Checklist', ''], ['raci', 'RACI', ''], ['documents', 'Drawings & Documents', '1.1'], ['schedule', 'Schedule', '1.1'],
-    ['contacts', 'Contacts', '1.1'], ['resources', 'Labor & Equipment', '1.1'], ['verify', 'Systems & Show Ready', '1.2'], ['issues', 'Issues & Decisions', ''], ['reports', 'Reports & Closeout', ''],
+    ['projects', 'Projects', ''], ['dashboard', 'Dashboard', ''], ['import', 'Import Center', ''], ['setup', 'Event Setup', ''], ['spaces', 'Show Spaces', ''], ['workflow', 'Production Workflow', ''],
+    ['assignments', 'Assignments', ''], ['deliverables', 'TD Deliverables', ''], ['checklist', 'Master Checklist', ''], ['scope', 'Scope & Equipment', ''], ['vendors', 'Vendors', ''], ['rider', 'Rider & Exceptions', ''],
+    ['raci', 'RACI', ''], ['documents', 'Drawings & Documents', ''], ['schedule', 'Schedule', '1.2'],
+    ['contacts', 'Contacts', '1.2'], ['resources', 'Labor', '1.2'], ['verify', 'Systems & Show Ready', '1.2'], ['issues', 'Issues & Decisions', ''], ['reports', 'Reports & Closeout', ''],
     ['integrations', 'TD Applications', '2.0'], ['prefs', 'Settings', ''],
 ];
 function renderNav() {
@@ -744,12 +772,13 @@ function renderHeader() {
     }
     const m = metrics(p);
     const d = m.daysToLoadIn;
-    const dTxt = d === null ? 'Load-in not set' : d > 0 ? `${d} day${d === 1 ? '' : 's'} to load-in` : d === 0 ? 'Load-in today' : `Load-in +${-d} day${d === -1 ? '' : 's'}`;
+    const ds = m.daysToShow;
+    const dTxt = (d === null && ds !== null) ? (ds > 0 ? `${ds} day${ds === 1 ? '' : 's'} to show` : ds === 0 ? 'Show day' : `Show +${-ds}`) : d === null ? 'Load-in not set' : d > 0 ? `${d} day${d === 1 ? '' : 's'} to load-in` : d === 0 ? 'Load-in today' : `Load-in +${-d} day${d === -1 ? '' : 's'}`;
     h.innerHTML = `<button class="navT" data-act="nav" aria-label="Menu">☰</button>
     <div class="ev"><h1 class="evName">${esc(p.name)}${p.demo ? ' <span class="demo">Demo · fictional</span>' : ''}</h1>
     <div class="meta"><span>Show # <b>${esc(p.showNumber || '—')}</b></span><span>${esc(p.venue || 'Venue not set')}</span>
     <label class="sp">Space <select id="spaceSel" aria-label="Selected show space"><option value="all">All spaces</option><option value="event"${UI.space === 'event' ? ' selected' : ''}>Event-wide only</option>${p.spaces.map((s) => `<option value="${esc(s.id)}"${UI.space === s.id ? ' selected' : ''}>${esc(s.name)}</option>`).join('')}</select></label>
-    <span>Phase <b>${esc(currentPhase(p))}</b></span><span class="${d !== null && d <= 3 ? 'gold' : ''}"><b>${esc(dTxt)}</b></span></div></div>
+    ${p.artist ? `<span>Artist <b>${esc(p.artist)}</b></span>` : ''}<span>Phase <b>${esc(p.phaseLabel || currentPhase(p))}</b></span><span class="${d !== null && d <= 3 ? 'gold' : ''}"><b>${esc(dTxt)}</b></span></div></div>
     <div class="hdrR"><span class="app">TD PLAN</span>${sel}</div>`;
 }
 function render() {
@@ -762,12 +791,12 @@ function render() {
     renderHeader();
     const v = UI.view;
     const p = P();
-    const views = { projects: viewProjects, dashboard: viewDashboard, setup: viewSetup, spaces: viewSpaces, workflow: viewWorkflow, deliverables: viewDeliverables, checklist: viewChecklist, raci: viewRaci, issues: viewIssues, reports: viewReports, prefs: viewPrefs };
+    const views = { projects: viewProjects, dashboard: viewDashboard, setup: viewSetup, spaces: viewSpaces, workflow: viewWorkflow, deliverables: viewDeliverables, checklist: viewChecklist, raci: viewRaci, issues: viewIssues, reports: viewReports, prefs: viewPrefs, import: viewImport, assignments: viewAssignments, scope: () => viewRegister('elements'), vendors: () => viewRegister('vendors'), rider: () => viewRegister('rider'), documents: () => viewRegister('documents') };
     let html;
     if (v.startsWith('td-'))
         html = p ? viewDeliverable(v.toUpperCase()) : noProject();
     else if (views[v])
-        html = (p || v === 'projects' || v === 'prefs') ? views[v]() : noProject();
+        html = (p || v === 'projects' || v === 'prefs' || v === 'import') ? views[v]() : noProject();
     else
         html = viewPlanned(v);
     $('#main').innerHTML = html;
@@ -808,7 +837,7 @@ function viewDashboard() {
     const p = P();
     const m = metrics(p);
     const tile = (k, label, val, sub = '', cls = '') => `<button class="kpi ${cls}" data-act="drill" data-k="${k}"><span class="kl">${esc(label)}</span><span class="kv">${esc(val)}</span><span class="ks">${esc(sub)}</span></button>`;
-    const dd = (n, what) => n === null ? `${what} not set` : n >= 0 ? `${n}` : `+${-n}`;
+    const dd = (n, what) => n === null ? '—' : n >= 0 ? `${n}` : `+${-n}`;
     const att = [];
     m.critIssues.forEach((i) => att.push({ lvl: 0, k: 'issue', id: i.id, t: `Issue #${i.num} — ${i.desc}`, s: 'Critical', d: i.due }));
     m.blockedMs.forEach((r) => att.push({ lvl: 1, k: 'milestone', id: r.id, t: `Milestone ${r.id} ${r.name}`, s: 'Blocked', d: r.due }));
@@ -820,7 +849,7 @@ function viewDashboard() {
     const attU = att.sort((a, b) => a.lvl - b.lvl).filter(a => { const k = a.k + a.id; if (seen.has(k))
         return false; seen.add(k); return true; });
     return pageHead('Dashboard', `Live status calculated from project records · today in event time zone: ${fmtDate(m.today)}`) +
-        `<div class="kpis">${tile('loadin', 'Days until load-in', dd(m.daysToLoadIn, 'Load-in'), m.daysToLoadIn !== null && m.daysToLoadIn < 0 ? 'Load-in under way' : fmtDate(p.loadIn))}
+        `<div class="kpis">${tile('loadin', 'Days until load-in', dd(m.daysToLoadIn, 'Load-in'), m.daysToLoadIn === null ? 'Load-in date not set' : m.daysToLoadIn < 0 ? 'Load-in under way' : fmtDate(p.loadIn))}
     ${tile('show', 'Days until first show', dd(m.daysToShow, 'Show'), fmtDate(p.showStart))}
     ${tile('delDone', 'TD deliverables complete', m.delApplicable ? `${m.delDone} / ${m.delApplicable}` : 'Not Applicable', pctTxt(m.delDone, m.delApplicable))}
     ${tile('delRem', 'TD deliverables remaining', String(m.delRemaining.length), 'applicable only')}
@@ -835,6 +864,7 @@ function viewDashboard() {
     <div class="grid2"><section class="panel"><h3>Needs Attention <span class="muted">(${attU.length})</span></h3>${attU.length ? `<ul class="att">${attU.slice(0, 14).map(a => `<li class="lv${a.lvl}"><button class="lnk" data-act="goRec" data-k="${a.k}" data-id="${esc(a.id)}">${esc(a.t)}</button><span><span class="chip ${a.lvl <= 3 ? 'bad' : 'warn'}">${esc(a.s)}</span></span><span class="nw muted">${fmtDate(a.d)}</span></li>`).join('')}</ul>${attU.length > 14 ? `<p class="muted small">${attU.length - 14} more — use the tiles above to see full lists.</p>` : ''}` : '<p class="muted">Nothing needs attention.</p>'}</section>
     <section class="panel"><h3>Production phases</h3>${m.phases.map(ph => `<div class="phase"><div class="row sb"><span>${esc(ph.name)}</span><span class="muted">${ph.total ? `${ph.done} / ${ph.total} milestones` : 'Not Applicable'}</span></div>${bar(ph.done, ph.total)}</div>`).join('')}
     <h3 class="mt">Upcoming deadlines</h3>${m.upcoming.length ? `<ul class="att">${m.upcoming.slice(0, 8).map((r) => `<li><button class="lnk" data-act="goRec" data-k="${r.kind}" data-id="${esc(r.id)}">${esc(r.name)}</button><span class="muted">${esc(r.kind)}</span><span class="nw">${fmtDate(r.due)}</span></li>`).join('')}</ul>` : '<p class="muted">No deadlines in the next 14 days.</p>'}</section></div>
+    ${dashboardProduction(p)}
     <section class="panel"><h3>Show space readiness</h3>${readinessMatrix(p, false)}</section>`;
 }
 function drillList(k) {
@@ -898,7 +928,7 @@ function viewSetup() {
         `<div class="panel form"><h3>Event</h3><div class="fg">
     ${fld('Event name (required)', inp(b('name'), p.name, 'text', 'required'))}${fld('Client', inp(b('client'), p.client))}${fld('Show number', inp(b('showNumber'), p.showNumber))}
     ${fld('Venue', inp(b('venue'), p.venue))}${fld('City and state', inp(b('cityState'), p.cityState))}${fld('Event time zone (required)', inp(b('timeZone'), p.timeZone, 'text', 'list="tzs"'))}
-    ${fld('Project status', sel(b('status'), PROJECT_STATUS, p.status))}${fld('File repository (link)', inp(b('repo'), p.repo, 'url', 'placeholder="https://"'))}</div>
+    ${fld('Featured artist', inp(b('artist'), p.artist || ''))}${fld('Current phase (as stated)', inp(b('phaseLabel'), p.phaseLabel || '', 'text', 'placeholder="Calculated from milestones if blank"'))}${fld('Project status', sel(b('status'), PROJECT_STATUS, p.status))}${fld('File repository (link)', inp(b('repo'), p.repo, 'url', 'placeholder="https://"'))}</div>
     <datalist id="tzs">${['America/Los_Angeles', 'America/Denver', 'America/Phoenix', 'America/Chicago', 'America/New_York', 'America/Toronto', 'Pacific/Honolulu', 'Europe/London', 'Europe/Paris', 'Asia/Singapore', 'Asia/Tokyo', 'Australia/Sydney'].map(t => `<option value="${t}">`).join('')}</datalist>
     <h3>Production team</h3><div class="fg">${fld('Technical Director', inp(b('td'), p.td))}${fld('Producer', inp(b('producer'), p.producer))}${fld('Production Manager', inp(b('prodManager'), p.prodManager))}${fld('Project Manager', inp(b('projectManager'), p.projectManager))}</div>
     <h3>Engagement</h3><div class="fg">
@@ -1099,7 +1129,7 @@ async function editTask(id) {
     ${fld('Show space', `<select name="spaceId">${spaceOpts(p, t.spaceId)}</select>`)}${fld('Related milestone', `<select name="milestoneId">${optsKV(p.milestones.map((m) => [m.id, `${m.id} ${m.name}`]), t.milestoneId, 'None')}</select>`)}
     ${fld('Related deliverable', `<select name="deliverableId"${t.mirror ? ' disabled' : ''}>${optsKV(p.deliverables.map((d) => [d.id, `${d.id} ${d.name}`]), t.deliverableId || '', 'None')}</select>`)}${fld('Status', `<select name="status">${opts(STATUSES, s)}</select>`)}
     ${fld('Assigned person', `<input name="assignee" value="${esc(t.assignee)}">`)}${fld('Due date', `<input type="date" name="due" value="${esc(t.due)}">`)}
-    ${fld('Priority', `<select name="priority">${opts(PRIORITIES, t.priority)}</select>`)}<label class="ck f"><input type="checkbox" name="critical"${t.critical ? ' checked' : ''}>Critical item</label>
+    ${fld('Priority', `<select name="priority">${opts(PRIORITIES, t.priority)}</select>`)}<label class="ck f"><input type="checkbox" name="critical"${t.critical ? ' checked' : ''}>Critical item</label><label class="ck f"><input type="checkbox" name="ownerProposed"${t.ownerProposed ? ' checked' : ''}>Owner is proposed, not confirmed</label>
     ${fld('Supporting file (link)', `<input name="file" value="${esc(t.file)}" placeholder="https://">`, 'w2')}${fld('Notes', `<textarea name="notes" rows="3">${esc(t.notes)}</textarea>`, 'w2')}</div>
     ${t.mirror ? `<p class="note">This row is the same record as ${esc(t.deliverableId)} — its status is the deliverable's status.</p>` : ''}
     <fieldset class="deps"><legend>Prerequisites</legend><input type="search" placeholder="Filter tasks" data-act-input="depFilter" aria-label="Filter prerequisites"><div class="depList">${others.map((o) => `<label class="ck" data-n="${esc((o.ref + ' ' + o.name).toLowerCase())}"><input type="checkbox" name="deps" data-multi="1" value="${o.id}"${t.deps.includes(o.id) ? ' checked' : ''}>${esc(o.ref)} ${esc(o.name)}</label>`).join('')}</div></fieldset>
@@ -1114,7 +1144,7 @@ async function editTask(id) {
             toast('Not saved: that prerequisite would create a circular dependency.');
             return editTask(id);
         }
-    Object.assign(t, { name: r.name.trim(), section: r.section, dept: r.dept, spaceId: r.spaceId || null, milestoneId: r.milestoneId, assignee: r.assignee, due: r.due, priority: r.priority, critical: !!r.critical, file: r.file, notes: r.notes, deps });
+    Object.assign(t, { name: r.name.trim(), section: r.section, dept: r.dept, spaceId: r.spaceId || null, milestoneId: r.milestoneId, assignee: r.assignee, due: r.due, priority: r.priority, critical: !!r.critical, ownerProposed: !!r.ownerProposed, file: r.file, notes: r.notes, deps });
     if (!t.mirror)
         t.deliverableId = r.deliverableId || null;
     if (isNew) {
@@ -1239,6 +1269,20 @@ function reportBody(p, k) {
     <h4>Space readiness</h4>${rows(['Space', 'Type', 'Ready'], p.spaces.map((s) => [esc(s.name), esc(s.type), spaceReady(s) === null ? 'Not Applicable' : spaceReady(s) ? 'Ready' : 'Not ready']))}`];
     if (k === 'td')
         return ['TD Deliverables Report', rows(['ID', 'Deliverable', 'Dept', 'Status', 'Rev', 'Approved rev', 'Assigned', 'Due'], p.deliverables.filter((d) => UI.rInclDone || !isDone(delivStatus(d))).map((d) => { const dt = delivDates(d); return [esc(d.id), esc(d.name), esc(d.dept), esc(delivStatus(d)) + (overdue(d.due, delivStatus(d), today) ? ' · OVERDUE' : ''), esc(d.revision || '—'), esc(dt.approvedRev || '—'), esc(d.assignee), fmtDate(d.due)]; }))];
+    if (k === 'asg') {
+        ensureRegs(p);
+        const st = peopleStats(p, assignmentRows(p));
+        const rowsA = assignmentRows(p).filter((t) => UI.rInclDone || !isDone(taskStatus(p, t)));
+        return ['Assignments By Person', rows(['Person', 'Open', 'Complete', 'Blocked', 'Overdue'], st.map(([n, s]) => [esc(n), String(s.open), String(s.done), String(s.blocked), String(s.over)])) + `<h4>Assignments</h4>` + rows(['Assignment', 'Owner', 'Status', 'Due'], rowsA.map((t) => [esc(t.name), esc(t.assignee || 'Unassigned') + (t.ownerProposed ? ' (proposed)' : ''), esc(taskStatus(p, t)), fmtDate(t.due)]))];
+    }
+    if (k === 'rider') {
+        ensureRegs(p);
+        return ['Rider Compliance And Approved Exceptions', rows(['Item', 'Rider requirement', 'Provided', 'Compliance', 'Accepted by', 'Venue', 'Safety', 'Engineering'], p.rider.map((r) => [esc(r.item), esc(r.requirement), esc(r.provided), esc(r.compliance), esc(r.acceptedBy), esc(r.venueApproval), esc(r.safetyApproval), esc(r.engineeringApproval)])) + '<p class="small">Artist acceptance of an exception does not replace venue, safety or engineering approval.</p>'];
+    }
+    if (k === 'scope') {
+        ensureRegs(p);
+        return ['Scope And Equipment Status', rows(['Dept', 'Item', 'Qty', 'Vendor', 'Status', 'Tech approval', 'Procurement', 'PO', 'Install'], p.elements.filter((e) => e.basis !== 'Historical').map((e) => [esc(e.dept), esc(e.name), esc(e.qty || '—'), esc(refName(p, 'vendors', e.vendorId) || '—'), esc(e.status), esc(e.techApproval), esc(e.procurement), esc(e.po || '—'), esc(e.installed)]))];
+    }
     const open = p.tasks.filter((t) => !t.mirror && !isDone(taskStatus(p, t)) && !isNA(taskStatus(p, t))).sort((a, b) => (b.critical - a.critical) || String(a.due || '9').localeCompare(String(b.due || '9')));
     return ['Outstanding Action Items', `<h4>Open issues</h4>${rows(['#', 'Severity', 'Issue', 'Responsible', 'Due'], p.issues.filter((i) => ['Open', 'In Progress'].includes(i.status)).map((i) => [String(i.num), esc(i.severity), esc(i.desc), esc(i.owner), fmtDate(i.due)]))}
     <h4>Open deliverables</h4>${rows(['ID', 'Deliverable', 'Status', 'Due'], m.delRemaining.map((x) => [esc(x.d.id), esc(x.d.name), esc(x.s), fmtDate(x.d.due)]))}
@@ -1249,9 +1293,9 @@ function viewReports() {
     const [title, body] = reportBody(p, UI.report);
     const planned = ['Department checklist report', 'Upcoming deadlines report', 'Production contact list', 'Document revision register', 'Labor and equipment status report', 'Tie Down packet', 'Systems Verified report', 'Show Ready report', 'Post-show technical report', 'Complete Production Show Book'];
     return pageHead('Reports & Closeout', 'Reports are generated from current project data.') +
-        `<div class="panel noprint"><div class="tools wrap"><select id="repK" aria-label="Report">${optsKV([['exec', 'Executive production status'], ['td', 'TD deliverables'], ['out', 'Outstanding action items']], UI.report)}</select>
+        `<div class="panel noprint"><div class="tools wrap"><select id="repK" aria-label="Report">${optsKV([['exec', 'Executive production status'], ['td', 'TD deliverables'], ['out', 'Outstanding action items'], ['asg', 'Assignments by person'], ['scope', 'Scope and equipment status'], ['rider', 'Rider compliance and exceptions']], UI.report)}</select>
     <select id="repT" aria-label="Style">${optsKV([['print', 'White print version'], ['dark', 'Dark presentation version']], UI.reportTheme)}</select>
-    ${fld('Document revision', `<input data-b="p::reportRev" value="${esc(p.reportRev)}" class="sm">`)}${UI.report === 'td' ? `<label class="ck"><input type="checkbox" id="repDone"${UI.rInclDone ? ' checked' : ''}>Include completed</label>` : ''}
+    ${fld('Document revision', `<input data-b="p::reportRev" value="${esc(p.reportRev)}" class="sm">`)}${UI.report === 'td' || UI.report === 'asg' ? `<label class="ck"><input type="checkbox" id="repDone"${UI.rInclDone ? ' checked' : ''}>Include completed</label>` : ''}
     <button class="btn gold" data-act="print">Print / PDF</button><button class="btn ghost" data-act="copyReport">Copy as text</button></div>
     <p class="muted small">Planned in Release 1.3: ${planned.join(' · ')}.</p></div>
     <div class="report ${UI.reportTheme}" id="report"><table class="rpage"><thead><tr><td><div class="rh"><div class="rEv">${esc(p.name)}</div><div class="rMeta"><span><b>${esc(title)}</b></span><span>Show # ${esc(p.showNumber || '—')}</span><span>Generated ${fmtDate(todayIn(p.timeZone))}</span><span>Rev ${esc(p.reportRev || 'A')}</span></div></div></td></tr></thead>
@@ -1277,9 +1321,9 @@ function viewPrefs() {
 // ---------- planned modules ----------
 const PLANNED = {
     documents: ['Drawings & Documents', '1.1', 'Central document register: document number, title, department, revision, author, reviewer, approval status, file location and distribution history. Superseded revisions stay accessible; a new revision never inherits approval.', 'Deliverable revisions and approvals are already tracked on each TD deliverable page.'],
-    schedule: ['Schedule', '1.1', 'List, calendar and timeline views; deadlines relative to load-in with preview before recalculation; locked deadlines; ICS export in the venue time zone.', 'Key dates are entered in Event Setup and drive the dashboard countdowns. Due dates on tasks, deliverables and milestones feed Upcoming Deadlines.'],
-    contacts: ['Contacts', '1.1', 'Production team, department heads, venue, vendors, client, labor, trucking and emergency contacts, linked to tasks, deliverables and issues; show-book export.', 'Production team roles are entered in Event Setup.'],
-    resources: ['Labor & Equipment', '1.1', 'Requested versus confirmed labor and equipment, internal versus vendor orders, automatic shortage flags, venue service orders.', 'Order tasks are tracked today in the Master Checklist (Venue and Vendor Orders, Video Orders, Audio Orders, Rigging Orders).'],
+    schedule: ['Schedule', '1.2', 'List, calendar and timeline views; deadlines relative to load-in with preview before recalculation; locked deadlines; ICS export in the venue time zone.', 'Key dates are entered in Event Setup and drive the dashboard countdowns. Due dates on tasks, deliverables and milestones feed Upcoming Deadlines.'],
+    contacts: ['Contacts', '1.2', 'Production team, department heads, venue, vendors, client, labor, trucking and emergency contacts, linked to tasks, deliverables and issues; show-book export.', 'Production team roles are entered in Event Setup.'],
+    resources: ['Labor', '1.2', 'Labor positions, requested versus confirmed crew, call times, crew leads and providers, with shortage flags.', 'Equipment is tracked now in Scope & Equipment. Labor items can be held there (department Labor) and their confirmation shows on the dashboard.'],
     verify: ['Systems & Show Ready', '1.2', 'Field verification per space for Audio, Video, Lighting, House/Staging, Platform and Visual Services, IT and Presenter Support; evidence, corrective actions; failed critical checks block readiness; 60-minute Show Ready countdown. The application records verification; it does not certify rigging, electrical or other safety-critical systems.', 'A department-level readiness matrix is already working on the Show Spaces page.'],
     integrations: ['TD Applications', '2.0', 'Validated JSON imports from TD LED, TD PROJ, TD AUDIO, TD LIGHT, TD POWER, TD RIG and TD PHOTO. Each imported record carries source application, source ID, source version and import date. Specialist calculations stay in each designer app.', 'No integrations are connected. The record schema below is reserved.'],
 };
@@ -1289,6 +1333,594 @@ function viewPlanned(v) {
         return `<section class="panel empty"><p>Page not found. <a href="#dashboard">Dashboard</a></p></section>`;
     return pageHead(x[0], `<span class="chip warn">Planned · Release ${x[1]}</span> Not functional in this release.`) +
         `<section class="panel"><h3>Planned scope</h3><p>${esc(x[2])}</p><h3 class="mt">Available now</h3><p>${esc(x[3])}</p>${v === 'integrations' ? `<pre class="code">{ "sourceApp": "TD LED", "sourceId": "wall-01", "sourceVersion": "1.4.2", "importedAt": "2027-01-10T18:00:00Z", "payload": { } }</pre><ul>${['TD LED — LED wall configurations, equipment lists, processing and wiring', 'TD PROJ — screens, projectors, lenses and projection calculations', 'TD AUDIO — arrays, cabinet quantities, subs and coverage', 'TD LIGHT — fixture lists, plots and control', 'TD POWER — electrical calculations and distribution', 'TD RIG — truss and motor schedules, rigging documentation', 'TD PHOTO — reference photography and install timelines'].map(s => `<li>${esc(s)} <span class="chip na">Not connected</span></li>`).join('')}</ul>` : ''}</section>`;
+}
+// TD PLAN v1.1 — production registers (one generic engine), year-over-year comparison and the Import Center.
+const ITEM_STATUS = ['Historical Reference', 'Preliminary', 'Pending Verification', 'In Progress', 'Awaiting Information', 'Submitted for Approval', 'Approved', 'Ordered', 'Complete', 'Blocked', 'Not Applicable'];
+const APPROVAL = ['Not Assessed', 'Not Required', 'Required', 'Pending', 'Approved', 'Rejected'];
+const PROCUREMENT = ['Not Started', 'Quote Requested', 'Quote Received', 'Procurement Approved', 'Ordered', 'Confirmed', 'Not Applicable'];
+const AVAILABILITY = ['Unknown', 'Confirmed', 'Shortage', 'Not Applicable'];
+const INSTALL = ['Not Started', 'In Progress', 'Installed', 'Verified', 'Not Applicable'];
+const COMPLIANCE = ['Compliant', 'Accepted Exception', 'Pending Artist Review', 'Non-Compliant', 'Not Applicable'];
+const DOC_CLASSES = ['Historical production information', 'Current production information', 'Vendor quotation', 'Equipment inventory', 'Labor inventory', 'Technical drawing', 'Artist rider', 'Production communication', 'Approved decision', 'Operating procedure', 'Pending requirement'];
+const BASIS = ['Current', 'Historical'];
+const QUOTE = ['None', 'Requested', 'Received', 'Accepted', 'Superseded'];
+const PO = ['Not Required', 'Not Submitted', 'Submitted', 'Issued'];
+const PROTECTED = {
+    elements: r => ['Approved', 'Ordered', 'Complete'].includes(r.status) || r.techApproval === 'Approved',
+    rider: r => r.compliance === 'Accepted Exception' || r.compliance === 'Compliant',
+    vendors: r => r.quoteStatus === 'Accepted' || r.poStatus === 'Issued',
+    documents: r => r.classification === 'Approved decision',
+};
+const REG = {
+    elements: { title: 'Scope & Equipment', one: 'item', sub: 'Production elements and equipment. Technical approval, procurement, availability, PO and installation are tracked as separate fields.', status: 'status',
+        fields: [{ k: 'dept', l: 'Department', t: 'sel', o: DEPARTMENTS }, { k: 'name', l: 'Item', t: 'text' }, { k: 'qty', l: 'Quantity', t: 'text' }, { k: 'unit', l: 'Unit', t: 'text' }, { k: 'spec', l: 'Specification / dimensions', t: 'area', w2: true },
+            { k: 'vendorId', l: 'Vendor', t: 'ref', ref: 'vendors' }, { k: 'owner', l: 'Owner', t: 'text' }, { k: 'basis', l: 'Basis', t: 'sel', o: BASIS }, { k: 'year', l: 'Production year', t: 'text' },
+            { k: 'status', l: 'Status', t: 'sel', o: ITEM_STATUS }, { k: 'techApproval', l: 'Technical approval', t: 'sel', o: APPROVAL }, { k: 'procurement', l: 'Procurement', t: 'sel', o: PROCUREMENT },
+            { k: 'availability', l: 'Equipment availability', t: 'sel', o: AVAILABILITY }, { k: 'po', l: 'PO number', t: 'text' }, { k: 'installed', l: 'Installation', t: 'sel', o: INSTALL },
+            { k: 'sourceDocId', l: 'Source document', t: 'ref', ref: 'documents' }, { k: 'sourceNote', l: 'Source reference', t: 'text' }, { k: 'notes', l: 'Notes', t: 'area', w2: true }],
+        cols: ['dept', 'name', 'qty', 'vendorId', 'status', 'techApproval', 'procurement', 'owner'], search: ['name', 'spec', 'notes', 'owner', 'sourceNote'] },
+    vendors: { title: 'Vendors', one: 'vendor', sub: 'Suppliers, scope, quotations and purchase orders.', status: 'quoteStatus',
+        fields: [{ k: 'name', l: 'Company', t: 'text' }, { k: 'contact', l: 'Contact', t: 'text' }, { k: 'dept', l: 'Primary department', t: 'sel', o: DEPARTMENTS }, { k: 'scope', l: 'Scope', t: 'area', w2: true },
+            { k: 'phone', l: 'Phone', t: 'text' }, { k: 'email', l: 'Email', t: 'text' }, { k: 'quoteStatus', l: 'Quotation', t: 'sel', o: QUOTE }, { k: 'quoteRef', l: 'Quotation reference', t: 'text' },
+            { k: 'poStatus', l: 'Purchase order', t: 'sel', o: PO }, { k: 'po', l: 'PO number', t: 'text' }, { k: 'owner', l: 'Internal owner', t: 'text' }, { k: 'notes', l: 'Notes', t: 'area', w2: true }],
+        cols: ['name', 'contact', 'dept', 'scope', 'quoteStatus', 'poStatus', 'owner'], search: ['name', 'contact', 'scope', 'notes', 'quoteRef'] },
+    rider: { title: 'Rider & Exceptions', one: 'rider item', sub: 'Artist rider requirements, what is provided, and accepted exceptions. Venue, safety and engineering approvals stay separate from artist acceptance.', status: 'compliance',
+        fields: [{ k: 'item', l: 'Rider item', t: 'text' }, { k: 'dept', l: 'Department', t: 'sel', o: DEPARTMENTS }, { k: 'requirement', l: 'Rider requirement', t: 'area' }, { k: 'provided', l: 'Provided / quoted', t: 'area' },
+            { k: 'compliance', l: 'Compliance', t: 'sel', o: COMPLIANCE }, { k: 'acceptedBy', l: 'Accepted by', t: 'text' }, { k: 'acceptedDate', l: 'Acceptance date', t: 'date' },
+            { k: 'venueApproval', l: 'Venue approval', t: 'sel', o: APPROVAL }, { k: 'safetyApproval', l: 'Safety approval', t: 'sel', o: APPROVAL }, { k: 'engineeringApproval', l: 'Engineering approval', t: 'sel', o: APPROVAL },
+            { k: 'sourceDocId', l: 'Source document', t: 'ref', ref: 'documents' }, { k: 'notes', l: 'Notes', t: 'area', w2: true }],
+        cols: ['item', 'dept', 'requirement', 'provided', 'compliance', 'acceptedBy', 'venueApproval', 'engineeringApproval'], search: ['item', 'requirement', 'provided', 'notes', 'acceptedBy'] },
+    documents: { title: 'Drawings & Documents', one: 'document', sub: 'Document register with classification and traceability. Original files stay where they are; the register links to them.', status: 'classification',
+        fields: [{ k: 'title', l: 'Title', t: 'text' }, { k: 'docNo', l: 'Document number', t: 'text' }, { k: 'classification', l: 'Classification', t: 'sel', o: DOC_CLASSES }, { k: 'filename', l: 'Original filename', t: 'text' },
+            { k: 'docDate', l: 'Document date', t: 'date' }, { k: 'revision', l: 'Revision', t: 'text' }, { k: 'year', l: 'Production year', t: 'text' }, { k: 'basis', l: 'Basis', t: 'sel', o: BASIS },
+            { k: 'dept', l: 'Department', t: 'sel', o: DEPARTMENTS }, { k: 'source', l: 'Source', t: 'text' }, { k: 'received', l: 'File received', t: 'sel', o: ['Referenced — not received', 'Received'] }, { k: 'location', l: 'File location (link)', t: 'text' }, { k: 'notes', l: 'Notes', t: 'area', w2: true }],
+        cols: ['docNo', 'title', 'classification', 'docDate', 'revision', 'dept', 'source', 'received'], search: ['title', 'docNo', 'filename', 'source', 'notes'] },
+};
+const LINKCOL = { elements: 'name', vendors: 'name', rider: 'item', documents: 'title' };
+const REG_DEFAULTS = {
+    elements: { dept: 'Production', name: '', qty: '', unit: '', spec: '', vendorId: '', owner: '', basis: 'Current', year: '', status: 'Preliminary', techApproval: 'Not Assessed', procurement: 'Not Started', availability: 'Unknown', po: '', installed: 'Not Started', sourceDocId: '', sourceNote: '', notes: '' },
+    vendors: { name: '', contact: '', dept: 'Production', scope: '', phone: '', email: '', quoteStatus: 'None', quoteRef: '', poStatus: 'Not Submitted', po: '', owner: '', notes: '' },
+    rider: { item: '', dept: 'Production', requirement: '', provided: '', compliance: 'Pending Artist Review', acceptedBy: '', acceptedDate: '', venueApproval: 'Not Assessed', safetyApproval: 'Not Assessed', engineeringApproval: 'Not Assessed', sourceDocId: '', notes: '' },
+    documents: { title: '', docNo: '', classification: 'Current production information', filename: '', docDate: '', revision: '', year: '', basis: 'Current', dept: 'Production', source: '', received: 'Referenced — not received', location: '', notes: '' },
+};
+const regChip = (v) => { const c = { 'Approved': 'ok', 'Complete': 'ok', 'Compliant': 'ok', 'Accepted Exception': 'prog', 'Accepted': 'ok', 'Issued': 'ok', 'Confirmed': 'ok', 'Verified': 'ok', 'Installed': 'ok', 'Ordered': 'prog', 'Blocked': 'bad', 'Rejected': 'bad', 'Non-Compliant': 'bad', 'Shortage': 'bad', 'Required': 'warn', 'Pending': 'warn', 'Pending Verification': 'warn', 'Awaiting Information': 'warn', 'Submitted for Approval': 'warn', 'Pending Artist Review': 'warn', 'Requested': 'warn', 'Not Submitted': 'warn', 'Referenced — not received': 'warn', 'Historical Reference': 'na', 'Not Applicable': 'na', 'Not Required': 'na' }[v] || 'neu'; return `<span class="chip ${c}">${esc(v || '—')}</span>`; };
+function ensureRegs(p) { ['elements', 'vendors', 'rider', 'documents'].forEach(k => { if (!Array.isArray(p[k]))
+    p[k] = []; }); if (p.artist === undefined)
+    p.artist = ''; if (p.phaseLabel === undefined)
+    p.phaseLabel = ''; return p; }
+const refName = (p, reg, id) => { if (!id)
+    return ''; const r = (p[reg] || []).find((x) => x.id === id); return r ? (r.name || r.title || r.item) : '(missing)'; };
+function cellVal(p, key, f, r) {
+    const v = r[key];
+    if (!f)
+        return esc(v);
+    if (f.t === 'ref')
+        return esc(refName(p, f.ref, v) || '—');
+    if (f.t === 'sel' && (f.o === ITEM_STATUS || f.o === APPROVAL || f.o === PROCUREMENT || f.o === COMPLIANCE || f.o === QUOTE || f.o === PO || f.k === 'received' || f.o === AVAILABILITY || f.o === INSTALL))
+        return regChip(v);
+    if (f.t === 'date')
+        return `<span class="nw">${fmtDate(v)}</span>`;
+    if (f.t === 'area')
+        return `<span class="small">${esc(String(v || '').slice(0, 140))}${String(v || '').length > 140 ? '…' : ''}</span>`;
+    return esc(v || '—');
+}
+// ---------- generic register view ----------
+function viewRegister(key) {
+    var _a;
+    const p = ensureRegs(P());
+    const d = REG[key];
+    const F = (_a = (UI.rf || (UI.rf = {})))[key] || (_a[key] = {});
+    const q = (F.q || '').toLowerCase();
+    const fd = (k) => d.fields.find(f => f.k === k);
+    const has = (k) => !!fd(k);
+    const list = p[key].filter((r) => (!q || d.search.some(k => String(r[k] || '').toLowerCase().includes(q))) && (!F.dept || r.dept === F.dept) && (!F.vendor || r.vendorId === F.vendor) && (!F.owner || String(r.owner || r.acceptedBy || '').toLowerCase().includes(F.owner.toLowerCase())) && (!F.status || r[d.status] === F.status) && (!F.basis || r.basis === F.basis));
+    const statusOpts = fd(d.status).o;
+    const tabs = key === 'elements' ? `<div class="row"><button class="btn sm ${UI.yoy ? 'ghost' : 'gold'}" data-act="yoy" data-k="0">Register</button><button class="btn sm ${UI.yoy ? 'gold' : 'ghost'}" data-act="yoy" data-k="1">Year-over-year comparison</button></div>` : '';
+    if (key === 'elements' && UI.yoy)
+        return pageHead(d.title, d.sub) + tabs + viewYoY(p);
+    return pageHead(d.title, d.sub, `<button class="btn gold" data-act="regAdd" data-k="${key}">Add ${esc(d.one)}</button><button class="btn ghost" data-act="regCsv" data-k="${key}">Export CSV</button>`) + tabs +
+        `<div class="panel"><div class="tools wrap"><input type="search" id="rq-${key}" data-rf="${key}:q" placeholder="Search" value="${esc(F.q || '')}" aria-label="Search ${esc(d.title)}">
+    ${has('dept') ? `<select data-rf="${key}:dept" aria-label="Department">${opts(DEPARTMENTS, F.dept || '', 'All departments')}</select>` : ''}
+    ${has('vendorId') ? `<select data-rf="${key}:vendor" aria-label="Vendor">${optsKV(p.vendors.map((v) => [v.id, v.name]), F.vendor || '', 'All vendors')}</select>` : ''}
+    ${has('basis') ? `<select data-rf="${key}:basis" aria-label="Basis">${opts(BASIS, F.basis || '', 'Current and historical')}</select>` : ''}
+    <select data-rf="${key}:status" aria-label="Status">${opts(statusOpts, F.status || '', 'All ' + fd(d.status).l.toLowerCase())}</select>
+    ${has('owner') || has('acceptedBy') ? `<input type="search" id="ro-${key}" data-rf="${key}:owner" placeholder="Owner" value="${esc(F.owner || '')}" aria-label="Owner" style="max-width:160px">` : ''}<span class="muted">${list.length} of ${p[key].length}</span></div>
+    <table class="stack"><thead><tr>${d.cols.map(c => `<th>${esc(fd(c).l)}</th>`).join('')}<th></th></tr></thead><tbody>${list.map((r) => `<tr>${d.cols.map((c, i) => `<td>${c === LINKCOL[key] ? `<button class="lnk" data-act="regEdit" data-k="${key}" data-id="${esc(r.id)}">${cellVal(p, c, fd(c), r)}</button>` : cellVal(p, c, fd(c), r)}${c === LINKCOL[key] && PROTECTED[key](r) ? ' <span class="chip ok" title="Approved or accepted — changes require a reason">locked</span>' : ''}${c === LINKCOL[key] && r.basis === 'Historical' ? ' <span class="chip na">historical</span>' : ''}</td>`).join('')}
+      <td class="acts">${r.basis === 'Historical' ? `<button class="btn sm ghost" data-act="promote" data-k="${key}" data-id="${esc(r.id)}">Copy to current</button>` : ''}<button class="btn sm ghost" data-act="regEdit" data-k="${key}" data-id="${esc(r.id)}">Edit</button></td></tr>`).join('') || `<tr><td colspan="${d.cols.length + 1}" class="muted">No records${p[key].length ? ' match these filters' : ' yet — add one, or bring records in through the Import Center'}.</td></tr>`}</tbody></table></div>`;
+}
+function regForm(p, key, r) {
+    return `<div class="fg">${REG[key].fields.map(f => fld(f.l, f.t === 'sel' ? `<select name="${f.k}">${opts(f.o, r[f.k])}</select>` : f.t === 'ref' ? `<select name="${f.k}">${optsKV(p[f.ref].map((x) => [x.id, x.name || x.title || x.item]), r[f.k] || '', 'None')}</select>` : f.t === 'area' ? `<textarea name="${f.k}" rows="2">${esc(r[f.k])}</textarea>` : `<input name="${f.k}" type="${f.t === 'date' ? 'date' : 'text'}" value="${esc(r[f.k])}"${f.k === 'name' || f.k === 'title' || f.k === 'item' ? ' required data-label="' + esc(f.l) + '"' : ''}>`, f.w2 ? 'w2' : '')).join('')}</div>`;
+}
+async function regEdit(key, id) {
+    const p = ensureRegs(P());
+    const d = REG[key];
+    const isNew = !id;
+    const r = isNew ? { id: uid(key.slice(0, 2) + '_'), ...clone(REG_DEFAULTS[key]), year: key === 'elements' || key === 'documents' ? (p.showStart || '').slice(0, 4) : '', history: [] } : p[key].find((x) => x.id === id);
+    if (!r)
+        return;
+    const locked = !isNew && PROTECTED[key](r);
+    const hist = !isNew ? `<details><summary>Change history (${r.history.length})</summary><ul class="hist">${r.history.slice().reverse().map((h) => `<li>${fmtDate(String(h.at).slice(0, 10))} · ${esc(h.note)}</li>`).join('') || '<li>None</li>'}</ul></details>` : '';
+    const res = await dialog(isNew ? `Add ${d.one}` : `Edit ${d.one}`, (locked ? '<p class="note">This record is approved or accepted. Any change requires a reason and is kept in its history.</p>' : '') + regForm(p, key, r) + hist +
+        (!isNew ? `<p class="row"><button type="button" class="btn sm danger ghost" data-act="regDel" data-k="${key}" data-id="${esc(r.id)}">Delete ${esc(d.one)}</button></p>` : ''), isNew ? 'Add' : 'Save', false, true);
+    if (!res)
+        return;
+    const changed = d.fields.filter(f => String(res[f.k] ?? '') !== String(r[f.k] ?? '')).map(f => `${f.l}: “${r[f.k] ?? ''}” → “${res[f.k]}”`);
+    if (!isNew && !changed.length)
+        return;
+    let reason = '';
+    if (locked) {
+        const why = await reasonDlg('Change approved record', `Changes:<ul>${changed.map(c => `<li>${esc(c)}</li>`).join('')}</ul>`);
+        if (why === null)
+            return;
+        reason = ' — reason: ' + why;
+    }
+    d.fields.forEach(f => r[f.k] = res[f.k]);
+    r.history.push({ at: nowISO(), note: isNew ? 'Created manually' : changed.join('; ') + reason });
+    if (isNew)
+        p[key].push(r);
+    log(`${d.title}: ${isNew ? 'added' : 'updated'} ${r.name || r.title || r.item}${reason}`);
+    save();
+    render();
+}
+function regCsv(p, key) {
+    const d = REG[key];
+    const q = (v) => `"${String(v ?? '').replace(/"/g, '""')}"`;
+    return [d.fields.map(f => q(f.l)).join(',')].concat(p[key].map((r) => d.fields.map(f => q(f.t === 'ref' ? refName(p, f.ref, r[f.k]) : r[f.k])).join(','))).join('\n');
+}
+// ---------- year-over-year ----------
+function viewYoY(p) {
+    const norm = (s) => String(s || '').toLowerCase().replace(/[^a-z0-9]+/g, ' ').trim();
+    const hist = p.elements.filter((e) => e.basis === 'Historical'), cur = p.elements.filter((e) => e.basis !== 'Historical');
+    const rows = [];
+    const used = new Set();
+    const dupes = new Set();
+    const seen = new Map();
+    cur.forEach((e) => { const k = e.dept + '|' + norm(e.name); seen.set(k, (seen.get(k) || 0) + 1); if (seen.get(k) > 1)
+        dupes.add(k); });
+    cur.forEach((c) => {
+        const h = hist.find((x) => !used.has(x.id) && x.dept === c.dept && norm(x.name) === norm(c.name));
+        if (h)
+            used.add(h.id);
+        const v = !h ? 'Added' : String(h.qty) !== String(c.qty) ? 'Quantity changed' : (h.vendorId !== c.vendorId ? 'Vendor changed' : 'Unchanged');
+        rows.push({ dept: c.dept, name: c.name, h, c, v: dupes.has(c.dept + '|' + norm(c.name)) ? v + ' · duplicate' : v });
+    });
+    hist.filter((h) => !used.has(h.id)).forEach((h) => rows.push({ dept: h.dept, name: h.name, h, c: null, v: 'Not in current year' }));
+    rows.sort((a, b) => a.dept.localeCompare(b.dept) || a.name.localeCompare(b.name));
+    const unverified = cur.filter((c) => ['Preliminary', 'Pending Verification', 'Awaiting Information'].includes(c.status)).length;
+    const cnt = (v) => rows.filter(r => r.v.startsWith(v)).length;
+    return `<div class="panel"><p class="sub">Matches current and historical items by department and item name. Possible substitutions show as one removal plus one addition in the same department — review them together. Costs are compared once the cost fields arrive with vendor quotations.</p>
+    <div class="row wrap"><span class="chip prog">Added ${cnt('Added')}</span><span class="chip warn">Not in current year ${cnt('Not in current')}</span><span class="chip warn">Quantity changed ${cnt('Quantity')}</span><span class="chip neu">Vendor changed ${cnt('Vendor')}</span><span class="chip bad">Duplicates ${rows.filter(r => r.v.includes('duplicate')).length}</span><span class="chip warn">Unverified current items ${unverified}</span></div>
+    ${!hist.length ? '<p class="note">No historical items yet. Last year\'s documents come in through the Import Center as Historical; they never become current until you copy them.</p>' : ''}
+    <table class="stack mt"><thead><tr><th>Department</th><th>Item</th><th>Historical qty</th><th>Current qty</th><th>Vendor (hist → current)</th><th>Result</th><th></th></tr></thead><tbody>${rows.map(r => `<tr><td>${esc(r.dept)}</td><td>${esc(r.name)}</td><td>${esc(r.h ? r.h.qty || '—' : '—')}</td><td>${esc(r.c ? r.c.qty || '—' : '—')}</td><td class="small">${esc(r.h ? refName(p, 'vendors', r.h.vendorId) || '—' : '—')} → ${esc(r.c ? refName(p, 'vendors', r.c.vendorId) || '—' : '—')}</td><td>${regChip(r.v)}</td><td>${r.h && !r.c ? `<button class="btn sm ghost" data-act="promote" data-k="elements" data-id="${esc(r.h.id)}">Copy to current</button>` : ''}</td></tr>`).join('') || '<tr><td colspan="7" class="muted">No items to compare.</td></tr>'}</tbody></table>
+    <p class="muted small">Department-level copy: filter the register by department and Basis = Historical, then use Copy to current on each item, or ask for a department package in a change set.</p></div>`;
+}
+async function promote(key, id) {
+    const p = P();
+    const h = p[key].find((x) => x.id === id);
+    if (!(await confirmDlg('Copy to current year', `Copy “${esc(h.name || h.title || h.item)}” into the current production as <b>Preliminary</b> (unverified, not approved, not ordered)? The historical record stays unchanged.`, 'Copy')))
+        return;
+    const c = clone(h);
+    c.id = uid(key.slice(0, 2) + '_');
+    c.basis = 'Current';
+    c.year = (p.showStart || '').slice(0, 4);
+    c.promotedFrom = h.id;
+    if (key === 'elements')
+        Object.assign(c, { status: 'Preliminary', techApproval: 'Not Assessed', procurement: 'Not Started', availability: 'Unknown', po: '', installed: 'Not Started' });
+    c.history = [{ at: nowISO(), note: `Copied from historical record (${h.year || 'prior year'}) as preliminary planning information` }];
+    p[key].push(c);
+    log(`Promoted historical ${key} item to current: ${c.name || c.title}`);
+    save();
+    render();
+    toast('Copied as Preliminary');
+}
+// ---------- Import Center: change-set staging and review ----------
+// A change set is {kind:'TD-PLAN-CHANGESET', id, title, target:{projectId?|newProject:true}, source:{...}, proposals:[{pid, entity, op, key?, match?, data, summary, source}]}
+const ENTITY_LABEL = { project: 'Project', space: 'Show space', vendor: 'Vendor', element: 'Scope & equipment', rider: 'Rider item', document: 'Document', task: 'Assignment / task', deliverable: 'TD deliverable', issue: 'Issue / risk' };
+const ENTITY_REG = { vendor: 'vendors', element: 'elements', rider: 'rider', document: 'documents' };
+function validateChangeset(cs) {
+    const e = [];
+    if (!cs || cs.kind !== 'TD-PLAN-CHANGESET')
+        return ['Not a TD PLAN change set (kind must be "TD-PLAN-CHANGESET").'];
+    if (!cs.id || !cs.title)
+        e.push('Change set needs an id and a title.');
+    if (!Array.isArray(cs.proposals) || !cs.proposals.length)
+        e.push('Change set has no proposals.');
+    (cs.proposals || []).forEach((x, i) => { if (!ENTITY_LABEL[x.entity])
+        e.push(`Proposal ${i + 1}: unknown entity "${x.entity}".`); if (!['create', 'update'].includes(x.op))
+        e.push(`Proposal ${i + 1}: op must be create or update.`); if (!x.data || typeof x.data !== 'object')
+        e.push(`Proposal ${i + 1}: missing data.`); });
+    return e.slice(0, 10);
+}
+function csProject(cs) { return S.projects.find((p) => p.id === cs.projectId) || null; }
+function findTarget(p, x) {
+    if (!p || x.op !== 'update')
+        return null;
+    if (x.entity === 'deliverable')
+        return p.deliverables.find((d) => d.id === x.match);
+    if (x.entity === 'project')
+        return p;
+    if (x.entity === 'task')
+        return p.tasks.find((t) => t.id === x.match || t.name.toLowerCase() === String(x.match).toLowerCase());
+    const reg = ENTITY_REG[x.entity];
+    if (reg)
+        return p[reg].find((r) => r.id === x.match || (r.name || r.title || r.item || '').toLowerCase() === String(x.match).toLowerCase());
+    return null;
+}
+function isProtectedTarget(x, t) {
+    if (!t)
+        return false;
+    if (x.entity === 'deliverable')
+        return delivStatus(t) === 'Complete' || t.events.some((e) => e.type === 'Approved' && e.rev === t.revision);
+    if (x.entity === 'task')
+        return t.status === 'Complete';
+    const reg = ENTITY_REG[x.entity];
+    return reg ? PROTECTED[reg](t) : false;
+}
+function viewImport() {
+    S.changesets || (S.changesets = []);
+    const cs = S.changesets.find((c) => c.id === UI.cs) || null;
+    const list = `<div class="panel"><h3>Change sets</h3>${S.changesets.length ? `<table class="stack"><thead><tr><th>Change set</th><th>Project</th><th>Proposals</th><th>Pending</th><th>Imported</th><th></th></tr></thead><tbody>${S.changesets.map((c) => {
+        const pend = c.proposals.filter((x) => x.state === 'pending').length;
+        const def = c.proposals.filter((x) => x.state === 'deferred').length;
+        return `<tr class="${c.id === UI.cs ? 'cur' : ''}"><td><button class="lnk" data-act="csOpen" data-id="${esc(c.id)}">${esc(c.title)}</button><div class="small muted">${esc(c.source?.description || '')}</div></td><td>${esc(csProject(c)?.name || (c.target?.newProject ? 'New project (not yet created)' : 'Project not in this browser'))}</td><td>${c.proposals.length}</td><td>${pend}${def ? ` · ${def} deferred` : ''}</td><td class="nw">${fmtDate(String(c.importedAt).slice(0, 10))}</td><td><button class="btn sm ghost" data-act="csRemove" data-id="${esc(c.id)}">Remove</button></td></tr>`;
+    }).join('')}</tbody></table>` : '<p class="muted">No change sets staged.</p>'}</div>`;
+    let review = '';
+    if (cs) {
+        const p = csProject(cs);
+        const F = UI.csF || 'pending';
+        const items = cs.proposals.filter((x) => F === 'all' || x.state === F);
+        review = `<div class="panel"><div class="row sb"><h3>${esc(cs.title)}</h3><div class="row"><select id="csF" aria-label="Show">${optsKV([['pending', 'Pending'], ['deferred', 'Deferred'], ['accepted', 'Accepted'], ['rejected', 'Rejected'], ['all', 'All']], F)}</select><button class="btn sm gold" data-act="csAcceptAll">Accept all pending without conflicts</button></div></div>
+      <p class="muted small">${esc(cs.source?.description || '')}${cs.source?.documents ? ' · Sources: ' + esc(cs.source.documents.join('; ')) : ''}. Nothing changes in the production record until you accept a proposal.</p>
+      ${!p && cs.target?.newProject ? '<p class="note">Accept the “Create project” proposal first; the others apply to that project.</p>' : ''}
+      <table class="stack"><thead><tr><th>#</th><th>Type</th><th>Proposed change</th><th>Source</th><th>State</th><th></th></tr></thead><tbody>${items.map((x) => {
+            const t = findTarget(p, x);
+            const conflict = isProtectedTarget(x, t);
+            const blocked = !p && x.entity !== 'project';
+            return `<tr><td>${x.n}</td><td class="small">${esc(ENTITY_LABEL[x.entity])}<div class="muted">${esc(x.op)}</div></td><td>${esc(x.summary)}${x.op === 'update' && !t && p ? ' <span class="chip bad">target not found</span>' : ''}${conflict ? ' <span class="chip bad">Changes an approved record</span>' : ''}${x.flag ? `<div class="small warnTxt">${esc(x.flag)}</div>` : ''}<details class="small"><summary>Details</summary><pre class="code">${esc(JSON.stringify(x.data, null, 1))}</pre></details></td><td class="small">${esc(x.source || '')}</td><td>${(([l, c]) => `<span class="chip ${c}">${l}</span>`)({ pending: ['Pending review', 'warn'], accepted: ['Accepted', 'ok'], rejected: ['Rejected', 'bad'], deferred: ['Deferred', 'na'] }[x.state])}</td>
+          <td class="acts">${x.state === 'pending' || x.state === 'deferred' ? `<button class="btn sm gold" data-act="csDo" data-k="accept" data-id="${x.pid}"${blocked ? ' disabled title="Create the project first"' : ''}>Accept</button><button class="btn sm" data-act="csDo" data-k="edit" data-id="${x.pid}">Edit</button>${x.state === 'pending' ? `<button class="btn sm ghost" data-act="csDo" data-k="defer" data-id="${x.pid}">Defer</button>` : ''}<button class="btn sm ghost danger" data-act="csDo" data-k="reject" data-id="${x.pid}">Reject</button>` : `<span class="small muted">${esc(x.decidedAt ? fmtDate(x.decidedAt.slice(0, 10)) : '')}</span>`}</td></tr>`;
+        }).join('') || '<tr><td colspan="6" class="muted">Nothing in this view.</td></tr>'}</tbody></table></div>`;
+    }
+    return pageHead('Import Center', 'Stage production information as proposed changes, review each one, then apply. Claude extracts documents you upload in chat into a change set; you can also stage your own CSV.', `<button class="btn gold" data-act="csImport">Stage change set (JSON)</button><button class="btn" data-act="csCsv">Stage CSV</button>`) + list + review;
+}
+async function csImport() {
+    const r = await dialog('Stage change set', `<p class="muted small">Choose a <code>.changeset.json</code> file or paste it.</p><input type="file" id="impFile" accept=".json,application/json" aria-label="Choose file"><textarea name="json" id="impTxt" rows="8" placeholder="…or paste JSON"></textarea>`, 'Stage', false, true);
+    if (!r || !r.json.trim())
+        return;
+    let cs;
+    try {
+        cs = JSON.parse(r.json);
+    }
+    catch (e) {
+        await dialog('Change set rejected', `<p>Not valid JSON.</p><p class="small muted">${esc(e.message)}</p>`, '');
+        return;
+    }
+    const errs = validateChangeset(cs);
+    if (errs.length) {
+        await dialog('Change set rejected', `<ul>${errs.map(e => `<li>${esc(e)}</li>`).join('')}</ul>`, '');
+        return;
+    }
+    S.changesets || (S.changesets = []);
+    if (S.changesets.some((c) => c.id === cs.id)) {
+        toast('That change set is already staged.');
+        UI.cs = cs.id;
+        render();
+        return;
+    }
+    cs.importedAt = nowISO();
+    cs.keyMap = {};
+    cs.projectId = cs.target?.projectId && S.projects.some((p) => p.id === cs.target.projectId) ? cs.target.projectId : (cs.target?.newProject ? null : S.activeId);
+    cs.proposals.forEach((x, i) => { x.pid = uid('x_'); x.n = i + 1; x.state = 'pending'; });
+    S.changesets.push(cs);
+    UI.cs = cs.id;
+    UI.csF = 'pending';
+    save();
+    render();
+    toast(`Staged ${cs.proposals.length} proposals for review`);
+}
+async function csCsv() {
+    const r = await dialog('Stage CSV', `<p class="muted small">Each row becomes a proposal to review. Header row required.</p><select name="ent">${optsKV([['element', 'Scope & equipment: dept,name,qty,unit,spec,vendor,basis,year,status,owner,notes'], ['vendor', 'Vendors: name,contact,dept,scope,phone,email,notes'], ['task', 'Assignments: task,owner,due,dept,notes'], ['rider', 'Rider: item,dept,requirement,provided,compliance,acceptedby,notes']], 'element')}</select>${fld('Source (document or message)', '<input name="src" required data-label="Source">')}<textarea name="csv" rows="8" required data-label="CSV" placeholder="Paste CSV"></textarea>`, 'Stage', false, true);
+    if (!r)
+        return;
+    const p = P();
+    if (!p) {
+        toast('Open a project first.');
+        return;
+    }
+    const rows = parseCSV(r.csv);
+    if (rows.length < 2) {
+        toast('Need a header row and data.');
+        return;
+    }
+    const head = rows[0].map(h => h.trim().toLowerCase());
+    const col = (row, n) => (row[head.indexOf(n)] || '').trim();
+    const proposals = rows.slice(1).map(row => {
+        if (r.ent === 'task')
+            return { entity: 'task', op: 'create', data: { name: col(row, 'task'), assignee: col(row, 'owner'), due: col(row, 'due'), dept: DEPARTMENTS.includes(col(row, 'dept')) ? col(row, 'dept') : 'Production', notes: col(row, 'notes'), section: 'Production Assignments' }, summary: `Add assignment: ${col(row, 'task')} — ${col(row, 'owner') || 'unassigned'}` };
+        if (r.ent === 'vendor')
+            return { entity: 'vendor', op: 'create', data: { name: col(row, 'name'), contact: col(row, 'contact'), dept: DEPARTMENTS.includes(col(row, 'dept')) ? col(row, 'dept') : 'Production', scope: col(row, 'scope'), phone: col(row, 'phone'), email: col(row, 'email'), notes: col(row, 'notes') }, summary: `Add vendor: ${col(row, 'name')}` };
+        if (r.ent === 'rider')
+            return { entity: 'rider', op: 'create', data: { item: col(row, 'item'), dept: DEPARTMENTS.includes(col(row, 'dept')) ? col(row, 'dept') : 'Production', requirement: col(row, 'requirement'), provided: col(row, 'provided'), compliance: COMPLIANCE.includes(col(row, 'compliance')) ? col(row, 'compliance') : 'Pending Artist Review', acceptedBy: col(row, 'acceptedby'), notes: col(row, 'notes') }, summary: `Add rider item: ${col(row, 'item')}` };
+        const vend = p.vendors.find((v) => v.name.toLowerCase() === col(row, 'vendor').toLowerCase());
+        return { entity: 'element', op: 'create', data: { dept: DEPARTMENTS.includes(col(row, 'dept')) ? col(row, 'dept') : 'Production', name: col(row, 'name'), qty: col(row, 'qty'), unit: col(row, 'unit'), spec: col(row, 'spec'), vendorId: vend ? vend.id : '', basis: col(row, 'basis') === 'Historical' ? 'Historical' : 'Current', year: col(row, 'year'), status: ITEM_STATUS.includes(col(row, 'status')) ? col(row, 'status') : (col(row, 'basis') === 'Historical' ? 'Historical Reference' : 'Preliminary'), owner: col(row, 'owner'), notes: col(row, 'notes') + (col(row, 'vendor') && !vend ? ` [Vendor "${col(row, 'vendor')}" not in vendor list]` : '') }, summary: `Add ${col(row, 'basis') === 'Historical' ? 'historical' : 'current'} item: ${col(row, 'dept')} · ${col(row, 'name')} × ${col(row, 'qty') || '?'}` };
+    }).filter((x) => (x.data.name || x.data.item));
+    const cs = { kind: 'TD-PLAN-CHANGESET', id: uid('cs_'), title: `CSV staging — ${r.src}`, source: { description: r.src }, target: { projectId: p.id }, proposals: proposals.map((x) => ({ ...x, source: r.src })) };
+    S.changesets || (S.changesets = []);
+    cs['importedAt'] = nowISO();
+    cs['keyMap'] = {};
+    cs['projectId'] = p.id;
+    cs.proposals.forEach((x, i) => { x.pid = uid('x_'); x.n = i + 1; x.state = 'pending'; });
+    S.changesets.push(cs);
+    UI.cs = cs.id;
+    save();
+    render();
+    toast(`Staged ${proposals.length} proposals`);
+}
+function resolveKeys(cs, data) {
+    const out = clone(data);
+    ['vendorKey', 'sourceDocKey', 'spaceKey'].forEach(k => { if (out[k]) {
+        const id = cs.keyMap[out[k]];
+        const tgt = k === 'vendorKey' ? 'vendorId' : k === 'sourceDocKey' ? 'sourceDocId' : 'spaceId';
+        out[tgt] = id || '';
+        if (!id)
+            out.notes = (out.notes ? out.notes + ' ' : '') + `[Unresolved link: ${out[k]} — accept that proposal, then edit]`;
+        delete out[k];
+    } });
+    return out;
+}
+function applyProposal(cs, x, reason) {
+    let p = csProject(cs);
+    const tag = `Change set “${cs.title}” #${x.n}${reason ? ' — override: ' + reason : ''}`;
+    if (x.entity === 'project' && x.op === 'create') {
+        const np = ensureRegs(blankProject(x.data.name));
+        const { name, ...rest } = x.data;
+        Object.assign(np, rest);
+        np.activity.push({ id: uid('a_'), at: nowISO(), text: 'Project created from ' + tag });
+        S.projects.push(np);
+        cs.projectId = np.id;
+        S.activeId = np.id;
+        return;
+    }
+    p = ensureRegs(p);
+    const prevActive = S.activeId;
+    S.activeId = p.id;
+    const d = resolveKeys(cs, x.data);
+    if (x.op === 'update') {
+        const t = findTarget(p, x);
+        if (!t)
+            throw new Error('Target record not found');
+        const before = Object.keys(d).map(k => `${k}: “${t[k] ?? ''}” → “${d[k]}”`).join('; ');
+        if (x.entity === 'deliverable' && d.status) {
+            const s = d.status;
+            delete d.status;
+            if (delivStatus(t) !== s) {
+                t.history.push({ at: nowISO(), from: delivStatus(t), to: s, by: 'Import', note: tag });
+                t.status = s;
+                t.applicable = s !== 'Not Applicable';
+            }
+        }
+        Object.assign(t, d);
+        if (Array.isArray(t.history))
+            t.history.push({ at: nowISO(), note: before + ' · ' + tag, to: t.status || '', by: 'Import' });
+    }
+    else if (x.entity === 'space') {
+        const s = newSpace(d.name, d.type || 'Custom Space', d.departments || []);
+        if (d.notes)
+            s.notes = d.notes;
+        p.spaces.push(s);
+        if (x.key)
+            cs.keyMap[x.key] = s.id;
+    }
+    else if (x.entity === 'task') {
+        const t = { id: uid('t_'), ref: 'CU-' + String(p.tasks.filter((t) => t.origin === 'custom').length + 1).padStart(3, '0'), sourceRow: null, origin: 'custom', section: d.section || 'Production Assignments', order: 9999, name: d.name, status: STATUSES.includes(d.status) ? d.status : 'Not Started', assignee: d.assignee || '', due: d.due || '', priority: d.priority || 'Normal', critical: !!d.critical, dept: d.dept || 'Production', spaceId: d.spaceId || null, milestoneId: d.milestoneId || '', deliverableId: d.deliverableId || null, mirror: false, notes: d.notes || '', file: '', deps: [], naReason: '', ownerProposed: !!d.ownerProposed, history: [{ at: nowISO(), to: 'Created', by: 'Import', note: tag }] };
+        if (!p.customSections.includes(t.section))
+            p.customSections.push(t.section);
+        p.tasks.push(t);
+        if (x.key)
+            cs.keyMap[x.key] = t.id;
+    }
+    else if (x.entity === 'issue') {
+        p.issues.push({ id: uid('i_'), num: Math.max(0, ...p.issues.map((i) => i.num)) + 1, date: todayIn(p.timeZone), dept: 'Production', spaceId: null, desc: '', severity: 'Medium', owner: '', action: '', due: '', related: '', resolution: '', status: 'Open', file: '', ...d });
+    }
+    else {
+        const reg = ENTITY_REG[x.entity];
+        const r = { id: uid(reg.slice(0, 2) + '_'), ...clone(REG_DEFAULTS[reg]), ...d, history: [{ at: nowISO(), note: 'Created from ' + tag }] };
+        p[reg].push(r);
+        if (x.key)
+            cs.keyMap[x.key] = r.id;
+    }
+    log(`${ENTITY_LABEL[x.entity]} ${x.op}: ${x.summary} (${tag})`);
+    S.activeId = prevActive && x.entity !== 'project' ? prevActive : S.activeId;
+}
+async function csDo(kind, pid) {
+    const cs = S.changesets.find((c) => c.id === UI.cs);
+    const x = cs.proposals.find((y) => y.pid === pid);
+    if (kind === 'reject') {
+        const r = await dialog('Reject proposal', `<p>${esc(x.summary)}</p>${fld('Reason (optional)', '<input name="why">')}`, 'Reject', true);
+        if (!r)
+            return;
+        x.state = 'rejected';
+        x.decidedAt = nowISO();
+        x.note = r.why;
+        save();
+        render();
+        return;
+    }
+    if (kind === 'defer') {
+        x.state = 'deferred';
+        x.decidedAt = nowISO();
+        save();
+        render();
+        return;
+    }
+    if (kind === 'edit') {
+        const keys = Object.keys(x.data);
+        const r = await dialog(`Edit proposal #${x.n}`, `<p class="muted small">${esc(x.summary)}</p><div class="fg">${keys.map(k => fld(k, `<input name="${esc(k)}" value="${esc(typeof x.data[k] === 'object' ? JSON.stringify(x.data[k]) : x.data[k])}">`, String(x.data[k]).length > 40 ? 'w2' : '')).join('')}</div>${fld('Summary', `<input name="__summary" value="${esc(x.summary)}">`, 'w2')}`, 'Save edits', false, true);
+        if (!r)
+            return;
+        keys.forEach(k => { const o = x.data[k]; const v = r[k]; x.data[k] = typeof o === 'object' ? (() => { try {
+            return JSON.parse(v);
+        }
+        catch {
+            return o;
+        } })() : typeof o === 'boolean' ? v === 'true' : typeof o === 'number' ? Number(v) : v; });
+        x.summary = r.__summary;
+        x.edited = true;
+        save();
+        render();
+        toast('Proposal edited — still pending');
+        return;
+    }
+    const p = csProject(cs);
+    const t = findTarget(p, x);
+    let reason = '';
+    if (isProtectedTarget(x, t)) {
+        const why = await reasonDlg('Proposal changes an approved record', `${esc(x.summary)}<br>Record a reason to apply it.`);
+        if (why === null)
+            return;
+        reason = why;
+    }
+    try {
+        applyProposal(cs, x, reason);
+        x.state = 'accepted';
+        x.decidedAt = nowISO();
+        save();
+        render();
+    }
+    catch (e) {
+        toast('Could not apply: ' + e.message);
+    }
+}
+async function csAcceptAll() {
+    const cs = S.changesets.find((c) => c.id === UI.cs);
+    let p = csProject(cs);
+    const list = cs.proposals.filter((x) => x.state === 'pending');
+    if (!(await confirmDlg('Accept all pending', `Apply ${list.length} pending proposal(s)? Proposals that would change an approved record, or whose target is missing, are skipped and stay pending.`, 'Accept all')))
+        return;
+    let n = 0, skip = 0;
+    for (const x of list) {
+        p = csProject(cs);
+        if (!p && x.entity !== 'project') {
+            skip++;
+            continue;
+        }
+        const t = findTarget(p, x);
+        if (isProtectedTarget(x, t) || (x.op === 'update' && !t)) {
+            skip++;
+            continue;
+        }
+        try {
+            applyProposal(cs, x, '');
+            x.state = 'accepted';
+            x.decidedAt = nowISO();
+            n++;
+        }
+        catch {
+            skip++;
+        }
+    }
+    save();
+    render();
+    toast(`Applied ${n}; ${skip} left for individual review`);
+}
+const REG_ACTIONS = {
+    regAdd: (el) => regEdit(el.dataset.k, null), regEdit: (el) => regEdit(el.dataset.k, el.dataset.id),
+    regDel: async (el) => {
+        const p = P();
+        const key = el.dataset.k;
+        const r = p[key].find((x) => x.id === el.dataset.id);
+        $('#modal').classList.remove('on');
+        $('#modal').innerHTML = '';
+        if (PROTECTED[key](r)) {
+            const why = await reasonDlg('Delete approved record', 'This record is approved or accepted. Record a reason to delete it.');
+            if (why === null)
+                return;
+            log(`Deleted approved ${key} record ${r.name || r.title || r.item}: ${why}`);
+        }
+        else if (!(await confirmDlg('Delete', `Delete “${esc(r.name || r.title || r.item)}”?`, 'Delete', true)))
+            return;
+        p[key] = p[key].filter((x) => x !== r);
+        ['elements', 'rider'].forEach(k => p[k].forEach((x) => { if (x.vendorId === r.id)
+            x.vendorId = ''; if (x.sourceDocId === r.id)
+            x.sourceDocId = ''; }));
+        save();
+        render();
+    },
+    regCsv: (el) => showExport(P().name + ' ' + REG[el.dataset.k].title, regCsv(P(), el.dataset.k), '.csv'),
+    promote: (el) => promote(el.dataset.k, el.dataset.id),
+    yoy: (el) => { UI.yoy = el.dataset.k === '1'; render(); },
+    csImport: () => csImport(), csCsv: () => csCsv(), csOpen: (el) => { UI.cs = el.dataset.id; render(); },
+    csRemove: async (el) => { const c = S.changesets.find((x) => x.id === el.dataset.id); if (!(await confirmDlg('Remove change set', `Remove “${esc(c.title)}” from staging? Accepted changes stay in the production record; pending and deferred proposals are discarded.`, 'Remove', true)))
+        return; S.changesets = S.changesets.filter((x) => x !== c); if (UI.cs === c.id)
+        UI.cs = null; save(); render(); },
+    csDo: (el) => csDo(el.dataset.k, el.dataset.id), csAcceptAll: () => csAcceptAll(),
+    goReg: (el) => { const [key, field, val] = el.dataset.k.split(':'); (UI.rf || (UI.rf = {}))[key] = { [field]: val }; UI.yoy = false; $('#modal').classList.remove('on'); location.hash = { elements: 'scope', vendors: 'vendors', rider: 'rider', documents: 'documents' }[key]; render(); },
+};
+// TD PLAN v1.1 — assignments by person and production-record dashboard section
+const splitPeople = (s) => String(s || '').split(/\s*(?:\/|,|&|\band\b)\s*/i).map(x => x.trim()).filter(Boolean);
+function assignmentRows(p) { return p.tasks.filter((t) => !t.mirror && (t.assignee || t.section === 'Production Assignments')); }
+function peopleStats(p, rows) {
+    const m = new Map();
+    const today = todayIn(p.timeZone);
+    rows.forEach(t => { const s = taskStatus(p, t); if (isNA(s))
+        return; const ppl = splitPeople(t.assignee); (ppl.length ? ppl : ['Unassigned']).forEach(n => { const k = m.get(n) || { open: 0, done: 0, blocked: 0, over: 0 }; isDone(s) ? k.done++ : k.open++; if (s === 'Blocked')
+        k.blocked++; if (overdue(t.due, s, today))
+        k.over++; m.set(n, k); }); });
+    return Array.from(m.entries()).sort((a, b) => b[1].open - a[1].open || a[0].localeCompare(b[0]));
+}
+function viewAssignments() {
+    const p = P();
+    const F = UI.af || (UI.af = {});
+    const today = todayIn(p.timeZone);
+    const rows = assignmentRows(p).filter((t) => { const s = taskStatus(p, t); return (!F.person || splitPeople(t.assignee).includes(F.person) || (F.person === 'Unassigned' && !t.assignee)) && (!F.dept || t.dept === F.dept) && (!F.st || s === F.st) && (!F.open || (!isDone(s) && !isNA(s))); });
+    const stats = peopleStats(p, assignmentRows(p));
+    return pageHead('Assignments', 'Production assignments and every checklist task with an owner. A person appears once per task they share.', '<button class="btn gold" data-act="addTask">Add assignment</button>') +
+        `<div class="panel"><h3>By person</h3><div class="people">${stats.map(([n, k]) => `<button class="pp${F.person === n ? ' on' : ''}" data-act="aPerson" data-k="${esc(n)}"><b>${esc(n)}</b><span>${k.open} open · ${k.done} done${k.blocked ? ` · <i class="warnTxt">${k.blocked} blocked</i>` : ''}${k.over ? ` · <i class="warnTxt">${k.over} overdue</i>` : ''}</span></button>`).join('') || '<p class="muted">No assignments yet.</p>'}</div></div>
+    <div class="panel"><div class="tools wrap"><select id="aPersonSel" aria-label="Person">${opts(stats.map(s => s[0]), F.person || '', 'Everyone')}</select><select id="aDept" aria-label="Department">${opts(DEPARTMENTS, F.dept || '', 'All departments')}</select><select id="aSt" aria-label="Status">${opts(STATUSES, F.st || '', 'All statuses')}</select><label class="ck"><input type="checkbox" id="aOpen"${F.open ? ' checked' : ''}>Open only</label><span class="muted">${rows.length} shown</span></div>
+    <table class="stack"><thead><tr><th>Assignment</th><th>Owner</th><th>Department</th><th>Status</th><th>Due</th><th></th></tr></thead><tbody>${rows.map((t) => { const s = taskStatus(p, t); return `<tr><td><button class="lnk" data-act="editTask" data-id="${t.id}">${esc(t.name)}</button><div class="small muted">${esc(t.section)}${t.deliverableId ? ' · ' + esc(t.deliverableId) : ''}</div>${t.notes ? `<div class="small muted">${esc(t.notes)}</div>` : ''}</td><td>${esc(t.assignee || 'Unassigned')}${t.ownerProposed ? ' <span class="chip warn">proposed</span>' : ''}</td><td>${esc(t.dept)}</td><td><select class="st ${stCls(s)}" data-b="t:${t.id}:status" aria-label="Status">${opts(STATUSES, s)}</select></td><td class="nw">${t.due ? fmtDate(t.due) : '<span class="muted">No date</span>'}${overdue(t.due, s, today) ? ' <span class="chip bad">Overdue</span>' : ''}</td><td><button class="btn sm ghost" data-act="editTask" data-id="${t.id}">Edit</button></td></tr>`; }).join('') || '<tr><td colspan="6" class="muted">No assignments match.</td></tr>'}</tbody></table></div>`;
+}
+function prodMetrics(p) {
+    ensureRegs(p);
+    const F = UI.df || {};
+    const el = p.elements.filter((e) => e.basis !== 'Historical' && (!F.dept || e.dept === F.dept) && (!F.vendor || e.vendorId === F.vendor) && (!F.owner || String(e.owner).toLowerCase().includes(F.owner.toLowerCase())) && (!F.st || e.status === F.st));
+    const live = el.filter((e) => e.status !== 'Not Applicable');
+    const vend = p.vendors.filter((v) => (!F.vendor || v.id === F.vendor) && (!F.dept || v.dept === F.dept));
+    const rider = p.rider.filter((r) => (!F.dept || r.dept === F.dept) && r.compliance !== 'Not Applicable');
+    const asg = assignmentRows(p).filter((t) => (!F.dept || t.dept === F.dept) && (!F.owner || String(t.assignee).toLowerCase().includes(F.owner.toLowerCase())) && !isNA(taskStatus(p, t)));
+    const drawings = p.deliverables.filter((d) => d.applicable && (!F.dept || d.dept === F.dept));
+    const labor = live.filter((e) => e.dept === 'Labor');
+    return {
+        asgOpen: asg.filter((t) => !isDone(taskStatus(p, t))).length, asgDone: asg.filter((t) => isDone(taskStatus(p, t))).length,
+        quotes: vend.filter((v) => v.quoteStatus === 'Requested').length + live.filter((e) => e.procurement === 'Quote Requested').length,
+        pos: vend.filter((v) => v.poStatus === 'Not Submitted' || v.poStatus === 'Submitted').length,
+        verify: live.filter((e) => ['Preliminary', 'Pending Verification', 'Awaiting Information'].includes(e.status)).length, verifyTotal: live.length,
+        labor: labor.length, laborOk: labor.filter((e) => e.availability === 'Confirmed').length,
+        drawOk: drawings.filter((d) => d.status === 'Complete').length, drawTotal: drawings.length, drawPending: drawings.filter((d) => d.status === 'Awaiting Approval').length,
+        riderOk: rider.filter((r) => r.compliance === 'Compliant' || r.compliance === 'Accepted Exception').length, riderTotal: rider.length,
+        exceptions: rider.filter((r) => r.compliance === 'Accepted Exception').length,
+        approvalsOpen: rider.filter((r) => r.compliance === 'Accepted Exception' && [r.venueApproval, r.safetyApproval, r.engineeringApproval].some((a) => a === 'Required' || a === 'Pending')).length,
+        roadblocks: live.filter((e) => e.status === 'Blocked').length + asg.filter((t) => taskStatus(p, t) === 'Blocked').length + p.issues.filter((i) => i.severity === 'Critical' && ['Open', 'In Progress'].includes(i.status)).length,
+        depts: DEPARTMENTS.map(d => { const l = live.filter((e) => e.dept === d); return { d, n: l.length, ok: l.filter((e) => ['Approved', 'Ordered', 'Complete'].includes(e.status)).length, blocked: l.filter((e) => e.status === 'Blocked').length }; }).filter(x => x.n),
+    };
+}
+function dashboardProduction(p) {
+    const m = prodMetrics(p);
+    const F = UI.df || (UI.df = {});
+    const t = (k, label, val, sub = '', cls = '') => `<button class="kpi ${cls}" data-act="${k.includes(':') ? 'goReg' : 'drillP'}" data-k="${k}"><span class="kl">${esc(label)}</span><span class="kv">${esc(val)}</span><span class="ks">${esc(sub)}</span></button>`;
+    const stats = peopleStats(p, assignmentRows(p).filter((x) => !F.dept || x.dept === F.dept));
+    return `<section class="panel"><div class="row sb"><h3>Production records</h3><div class="tools wrap" style="margin:0">
+    <select id="dfDept" aria-label="Department">${opts(DEPARTMENTS, F.dept || '', 'All departments')}</select><select id="dfVendor" aria-label="Vendor">${optsKV(p.vendors.map((v) => [v.id, v.name]), F.vendor || '', 'All vendors')}</select>
+    <select id="dfSt" aria-label="Item status">${opts(ITEM_STATUS, F.st || '', 'All item statuses')}</select><input type="search" id="dfOwner" placeholder="Owner" value="${esc(F.owner || '')}" aria-label="Owner" style="max-width:140px"></div></div>
+    <div class="kpis">${t('asg', 'Open assignments', String(m.asgOpen), `${m.asgDone} complete`)}
+    ${t('elements:status:Pending Verification', 'Equipment to verify', String(m.verify), `of ${m.verifyTotal} current items`, m.verify ? 'warn' : '')}
+    ${t('vendors:quoteStatus:Requested', 'Pending quotations', String(m.quotes))}
+    ${t('vendors:poStatus:Not Submitted', 'Outstanding purchase orders', String(m.pos), 'vendors without an issued PO', m.pos ? 'warn' : '')}
+    ${t('elements:dept:Labor', 'Labor confirmed', m.labor ? `${m.laborOk} / ${m.labor}` : 'Not tracked', m.labor ? '' : 'no labor items yet')}
+    ${t('draw', 'Drawings complete', m.drawTotal ? `${m.drawOk} / ${m.drawTotal}` : 'Not Applicable', `${m.drawPending} awaiting approval`)}
+    ${t('rider:compliance:Accepted Exception', 'Rider compliance', m.riderTotal ? `${m.riderOk} / ${m.riderTotal}` : 'Not Applicable', 'compliant or accepted')}
+    ${t('rider:compliance:Accepted Exception', 'Approved exceptions', String(m.exceptions), m.approvalsOpen ? `${m.approvalsOpen} still need venue / safety / engineering` : '', m.approvalsOpen ? 'warn' : '')}
+    ${t('road', 'Critical roadblocks', String(m.roadblocks), 'blocked items + critical issues', m.roadblocks ? 'bad' : '')}</div>
+    <div class="grid2"><div><h3>Assignments by person</h3>${stats.length ? `<table><tbody>${stats.slice(0, 14).map(([n, k]) => `<tr><td><a href="#assignments" data-act="aPerson" data-k="${esc(n)}">${esc(n)}</a></td><td class="r nw">${k.open} open</td><td class="r nw muted">${k.done} done</td><td class="r nw">${k.blocked ? `<span class="chip bad">${k.blocked} blocked</span>` : ''}${k.over ? ` <span class="chip bad">${k.over} overdue</span>` : ''}</td></tr>`).join('')}</tbody></table>` : '<p class="muted">No assignments yet.</p>'}</div>
+    <div><h3>Department readiness (current items)</h3>${m.depts.length ? m.depts.map(d => `<div class="phase"><div class="row sb"><span>${esc(d.d)}</span><span class="muted">${d.ok} / ${d.n} approved or later${d.blocked ? ` · <b class="warnTxt">${d.blocked} blocked</b>` : ''}</span></div>${bar(d.ok, d.n)}</div>`).join('') : '<p class="muted">No scope or equipment items yet.</p>'}</div></div></section>`;
 }
 // TD PLAN — actions, import/export, routing and start-up
 function exportJSON(obj) { return JSON.stringify(obj, null, 2); }
@@ -1576,6 +2208,19 @@ const ACTIONS = {
     saveLists: () => { S.lists.businessTypes = $('#lstBT').value.split('\n').map(s => s.trim()).filter(Boolean); S.lists.opportunity = $('#lstOA').value.split('\n').map(s => s.trim()).filter(Boolean); save(); toast('Lists saved'); },
     srcImport: () => sourceImport(),
 };
+Object.assign(ACTIONS, REG_ACTIONS, {
+    aPerson: (el) => { (UI.af || (UI.af = {})).person = el.dataset.k; location.hash = 'assignments'; render(); },
+    drillP: (el) => { const k = el.dataset.k; if (k === 'asg') {
+        UI.af = { open: true };
+        location.hash = 'assignments';
+    }
+    else if (k === 'draw')
+        location.hash = 'deliverables';
+    else if (k === 'road') {
+        UI.af = { st: 'Blocked' };
+        location.hash = 'assignments';
+    } render(); },
+});
 // ---------- event wiring ----------
 document.addEventListener('click', (e) => {
     const el = e.target.closest('[data-act]');
@@ -1595,9 +2240,33 @@ document.addEventListener('click', (e) => {
     }
 });
 document.addEventListener('change', (e) => {
+    var _a;
     const el = e.target;
     if (el.dataset.b)
         return bindField(el);
+    if (el.dataset.rf && el.tagName === 'SELECT') {
+        const [k, f] = el.dataset.rf.split(':');
+        ((_a = (UI.rf || (UI.rf = {})))[k] || (_a[k] = {}))[f] = el.value;
+        render();
+        return;
+    }
+    const dmap = { dfDept: 'dept', dfVendor: 'vendor', dfSt: 'st', aPersonSel: 'person', aDept: 'dept', aSt: 'st' };
+    if (dmap[el.id]) {
+        const o = el.id.startsWith('df') ? (UI.df || (UI.df = {})) : (UI.af || (UI.af = {}));
+        o[dmap[el.id]] = el.value;
+        render();
+        return;
+    }
+    if (el.id === 'aOpen') {
+        (UI.af || (UI.af = {})).open = el.checked;
+        render();
+        return;
+    }
+    if (el.id === 'csF') {
+        UI.csF = el.value;
+        render();
+        return;
+    }
     const a = el.dataset.actChange;
     const p = P();
     if (a === 'done') {
@@ -1682,6 +2351,7 @@ document.addEventListener('change', (e) => {
     }
 });
 document.addEventListener('input', (e) => {
+    var _a;
     const el = e.target;
     const q = { clq: 'q', dq: 'dq' };
     if (q[el.id]) {
@@ -1691,6 +2361,17 @@ document.addEventListener('input', (e) => {
     }
     if (el.id === 'projQ') {
         UI.projQ = el.value;
+        render();
+        return;
+    }
+    if (el.dataset.rf && el.tagName === 'INPUT') {
+        const [k, f] = el.dataset.rf.split(':');
+        ((_a = (UI.rf || (UI.rf = {})))[k] || (_a[k] = {}))[f] = el.value;
+        render();
+        return;
+    }
+    if (el.id === 'dfOwner') {
+        (UI.df || (UI.df = {})).owner = el.value;
         render();
         return;
     }
@@ -1716,6 +2397,7 @@ window.addEventListener('hashchange', route);
         S.activeId = saved.activeId;
         S.lists = saved.lists || S.lists;
         S.prefs = saved.prefs || {};
+        S.changesets = saved.changesets || [];
     }
     if (!S.projects.length) {
         const d = demoProject();

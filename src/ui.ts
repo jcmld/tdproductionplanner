@@ -14,7 +14,7 @@ const pctTxt = (d: number, t: number) => t ? `${Math.round(d / t * 100)}%` : 'No
 const bar = (d: number, t: number) => `<div class="bar" role="progressbar" aria-valuenow="${t ? Math.round(d / t * 100) : 0}"><i style="width:${t ? d / t * 100 : 0}%"></i></div>`;
 
 let saveTimer: any = null;
-function save() { const p = P(); if (p) p.updatedAt = nowISO(); clearTimeout(saveTimer); saveTimer = setTimeout(() => Store.save({ projects: S.projects, activeId: S.activeId, lists: S.lists, prefs: S.prefs }), 250); }
+function save() { const p = P(); if (p) p.updatedAt = nowISO(); clearTimeout(saveTimer); saveTimer = setTimeout(() => Store.save({ projects: S.projects, activeId: S.activeId, lists: S.lists, prefs: S.prefs, changesets: S.changesets || [] }), 250); }
 function log(text: string) { const p = P(); if (p) { p.activity.unshift({ id: uid('a_'), at: nowISO(), text }); if (p.activity.length > 400) p.activity.length = 400; } }
 function toast(msg: string) { const t = $('#toast'); t.textContent = msg; t.classList.add('on'); clearTimeout((t as any)._h); (t as any)._h = setTimeout(() => t.classList.remove('on'), 2600); }
 
@@ -90,9 +90,10 @@ function bindField(el: HTMLInputElement) {
 
 // ---------- shell ----------
 const NAV: [string, string, string][] = [
-  ['projects', 'Projects', ''], ['dashboard', 'Dashboard', ''], ['setup', 'Event Setup', ''], ['spaces', 'Show Spaces', ''], ['workflow', 'Production Workflow', ''],
-  ['deliverables', 'TD Deliverables', ''], ['checklist', 'Master Checklist', ''], ['raci', 'RACI', ''], ['documents', 'Drawings & Documents', '1.1'], ['schedule', 'Schedule', '1.1'],
-  ['contacts', 'Contacts', '1.1'], ['resources', 'Labor & Equipment', '1.1'], ['verify', 'Systems & Show Ready', '1.2'], ['issues', 'Issues & Decisions', ''], ['reports', 'Reports & Closeout', ''],
+  ['projects', 'Projects', ''], ['dashboard', 'Dashboard', ''], ['import', 'Import Center', ''], ['setup', 'Event Setup', ''], ['spaces', 'Show Spaces', ''], ['workflow', 'Production Workflow', ''],
+  ['assignments', 'Assignments', ''], ['deliverables', 'TD Deliverables', ''], ['checklist', 'Master Checklist', ''], ['scope', 'Scope & Equipment', ''], ['vendors', 'Vendors', ''], ['rider', 'Rider & Exceptions', ''],
+  ['raci', 'RACI', ''], ['documents', 'Drawings & Documents', ''], ['schedule', 'Schedule', '1.2'],
+  ['contacts', 'Contacts', '1.2'], ['resources', 'Labor', '1.2'], ['verify', 'Systems & Show Ready', '1.2'], ['issues', 'Issues & Decisions', ''], ['reports', 'Reports & Closeout', ''],
   ['integrations', 'TD Applications', '2.0'], ['prefs', 'Settings', ''],
 ];
 function renderNav() {
@@ -106,12 +107,12 @@ function renderHeader() {
   const sel = `<select id="projSel" aria-label="Active project">${S.projects.filter((x: any) => !x.archived || x.id === S.activeId).map((x: any) => `<option value="${esc(x.id)}"${x.id === S.activeId ? ' selected' : ''}>${esc(x.name)}${x.archived ? ' (archived)' : ''}</option>`).join('')}${S.projects.length ? '' : '<option>No projects</option>'}</select>`;
   if (!p) { h.innerHTML = `<button class="navT" data-act="nav" aria-label="Menu">☰</button><div class="ev"><h1 class="evName">No project selected</h1><div class="meta">Create or open a project to begin</div></div><div class="hdrR">${sel}</div>`; return; }
   const m = metrics(p); const d = m.daysToLoadIn;
-  const dTxt = d === null ? 'Load-in not set' : d > 0 ? `${d} day${d === 1 ? '' : 's'} to load-in` : d === 0 ? 'Load-in today' : `Load-in +${-d} day${d === -1 ? '' : 's'}`;
+  const ds = m.daysToShow; const dTxt = (d === null && ds !== null) ? (ds > 0 ? `${ds} day${ds === 1 ? '' : 's'} to show` : ds === 0 ? 'Show day' : `Show +${-ds}`) : d === null ? 'Load-in not set' : d > 0 ? `${d} day${d === 1 ? '' : 's'} to load-in` : d === 0 ? 'Load-in today' : `Load-in +${-d} day${d === -1 ? '' : 's'}`;
   h.innerHTML = `<button class="navT" data-act="nav" aria-label="Menu">☰</button>
     <div class="ev"><h1 class="evName">${esc(p.name)}${p.demo ? ' <span class="demo">Demo · fictional</span>' : ''}</h1>
     <div class="meta"><span>Show # <b>${esc(p.showNumber || '—')}</b></span><span>${esc(p.venue || 'Venue not set')}</span>
     <label class="sp">Space <select id="spaceSel" aria-label="Selected show space"><option value="all">All spaces</option><option value="event"${UI.space === 'event' ? ' selected' : ''}>Event-wide only</option>${p.spaces.map((s: any) => `<option value="${esc(s.id)}"${UI.space === s.id ? ' selected' : ''}>${esc(s.name)}</option>`).join('')}</select></label>
-    <span>Phase <b>${esc(currentPhase(p))}</b></span><span class="${d !== null && d <= 3 ? 'gold' : ''}"><b>${esc(dTxt)}</b></span></div></div>
+    ${p.artist ? `<span>Artist <b>${esc(p.artist)}</b></span>` : ''}<span>Phase <b>${esc(p.phaseLabel || currentPhase(p))}</b></span><span class="${d !== null && d <= 3 ? 'gold' : ''}"><b>${esc(dTxt)}</b></span></div></div>
     <div class="hdrR"><span class="app">TD PLAN</span>${sel}</div>`;
 }
 function render() {
@@ -119,10 +120,10 @@ function render() {
   if (UI.space !== 'all' && UI.space !== 'event' && !P()?.spaces.some((s: any) => s.id === UI.space)) UI.space = 'all';
   renderNav(); renderHeader();
   const v = UI.view; const p = P();
-  const views: any = { projects: viewProjects, dashboard: viewDashboard, setup: viewSetup, spaces: viewSpaces, workflow: viewWorkflow, deliverables: viewDeliverables, checklist: viewChecklist, raci: viewRaci, issues: viewIssues, reports: viewReports, prefs: viewPrefs };
+  const views: any = { projects: viewProjects, dashboard: viewDashboard, setup: viewSetup, spaces: viewSpaces, workflow: viewWorkflow, deliverables: viewDeliverables, checklist: viewChecklist, raci: viewRaci, issues: viewIssues, reports: viewReports, prefs: viewPrefs, import: viewImport, assignments: viewAssignments, scope: () => viewRegister('elements'), vendors: () => viewRegister('vendors'), rider: () => viewRegister('rider'), documents: () => viewRegister('documents') };
   let html: string;
   if (v.startsWith('td-')) html = p ? viewDeliverable(v.toUpperCase()) : noProject();
-  else if (views[v]) html = (p || v === 'projects' || v === 'prefs') ? views[v]() : noProject();
+  else if (views[v]) html = (p || v === 'projects' || v === 'prefs' || v === 'import') ? views[v]() : noProject();
   else html = viewPlanned(v);
   $('#main').innerHTML = html;
   document.body.classList.toggle('navOpen', UI.nav);
@@ -149,7 +150,7 @@ function viewProjects() {
 function viewDashboard() {
   const p = P(); const m = metrics(p);
   const tile = (k: string, label: string, val: string, sub = '', cls = '') => `<button class="kpi ${cls}" data-act="drill" data-k="${k}"><span class="kl">${esc(label)}</span><span class="kv">${esc(val)}</span><span class="ks">${esc(sub)}</span></button>`;
-  const dd = (n: number | null, what: string) => n === null ? `${what} not set` : n >= 0 ? `${n}` : `+${-n}`;
+  const dd = (n: number | null, what: string) => n === null ? '—' : n >= 0 ? `${n}` : `+${-n}`;
   const att: any[] = [];
   m.critIssues.forEach((i: any) => att.push({ lvl: 0, k: 'issue', id: i.id, t: `Issue #${i.num} — ${i.desc}`, s: 'Critical', d: i.due }));
   m.blockedMs.forEach((r: any) => att.push({ lvl: 1, k: 'milestone', id: r.id, t: `Milestone ${r.id} ${r.name}`, s: 'Blocked', d: r.due }));
@@ -159,7 +160,7 @@ function viewDashboard() {
   m.awaiting.forEach((r: any) => att.push({ lvl: 4, k: r.kind, id: r.id, t: r.name, s: 'Awaiting approval', d: r.due }));
   const seen = new Set(); const attU = att.sort((a, b) => a.lvl - b.lvl).filter(a => { const k = a.k + a.id; if (seen.has(k)) return false; seen.add(k); return true; });
   return pageHead('Dashboard', `Live status calculated from project records · today in event time zone: ${fmtDate(m.today)}`) +
-    `<div class="kpis">${tile('loadin', 'Days until load-in', dd(m.daysToLoadIn, 'Load-in'), m.daysToLoadIn !== null && m.daysToLoadIn < 0 ? 'Load-in under way' : fmtDate(p.loadIn))}
+    `<div class="kpis">${tile('loadin', 'Days until load-in', dd(m.daysToLoadIn, 'Load-in'), m.daysToLoadIn === null ? 'Load-in date not set' : m.daysToLoadIn < 0 ? 'Load-in under way' : fmtDate(p.loadIn))}
     ${tile('show', 'Days until first show', dd(m.daysToShow, 'Show'), fmtDate(p.showStart))}
     ${tile('delDone', 'TD deliverables complete', m.delApplicable ? `${m.delDone} / ${m.delApplicable}` : 'Not Applicable', pctTxt(m.delDone, m.delApplicable))}
     ${tile('delRem', 'TD deliverables remaining', String(m.delRemaining.length), 'applicable only')}
@@ -174,6 +175,7 @@ function viewDashboard() {
     <div class="grid2"><section class="panel"><h3>Needs Attention <span class="muted">(${attU.length})</span></h3>${attU.length ? `<ul class="att">${attU.slice(0, 14).map(a => `<li class="lv${a.lvl}"><button class="lnk" data-act="goRec" data-k="${a.k}" data-id="${esc(a.id)}">${esc(a.t)}</button><span><span class="chip ${a.lvl <= 3 ? 'bad' : 'warn'}">${esc(a.s)}</span></span><span class="nw muted">${fmtDate(a.d)}</span></li>`).join('')}</ul>${attU.length > 14 ? `<p class="muted small">${attU.length - 14} more — use the tiles above to see full lists.</p>` : ''}` : '<p class="muted">Nothing needs attention.</p>'}</section>
     <section class="panel"><h3>Production phases</h3>${m.phases.map(ph => `<div class="phase"><div class="row sb"><span>${esc(ph.name)}</span><span class="muted">${ph.total ? `${ph.done} / ${ph.total} milestones` : 'Not Applicable'}</span></div>${bar(ph.done, ph.total)}</div>`).join('')}
     <h3 class="mt">Upcoming deadlines</h3>${m.upcoming.length ? `<ul class="att">${m.upcoming.slice(0, 8).map((r: any) => `<li><button class="lnk" data-act="goRec" data-k="${r.kind}" data-id="${esc(r.id)}">${esc(r.name)}</button><span class="muted">${esc(r.kind)}</span><span class="nw">${fmtDate(r.due)}</span></li>`).join('')}</ul>` : '<p class="muted">No deadlines in the next 14 days.</p>'}</section></div>
+    ${dashboardProduction(p)}
     <section class="panel"><h3>Show space readiness</h3>${readinessMatrix(p, false)}</section>`;
 }
 
