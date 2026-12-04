@@ -18,6 +18,7 @@ const PROTECTED: Record<string, (r: any) => boolean> = {
   documents: r => r.classification === 'Approved decision',
   labor: r => r.status === 'Confirmed',
   schedule: r => r.locked === 'Locked',
+  contacts: () => false,
 };
 
 type FieldDef = { k: string; l: string; t: 'text' | 'area' | 'sel' | 'date' | 'ref'; o?: string[]; ref?: string; w2?: boolean };
@@ -51,23 +52,28 @@ const REG: Record<string, { title: string; one: string; sub: string; fields: Fie
       { k: 'dept', l: 'Department', t: 'sel', o: DEPARTMENTS }, { k: 'location', l: 'Location', t: 'text' }, { k: 'area', l: 'Area', t: 'text' }, { k: 'owner', l: 'Owner / by', t: 'text' }, { k: 'locked', l: 'Lock', t: 'sel', o: ['Movable', 'Locked'] },
       { k: 'basis', l: 'Basis', t: 'sel', o: BASIS }, { k: 'year', l: 'Production year', t: 'text' }, { k: 'sourceDocId', l: 'Source document', t: 'ref', ref: 'documents' }, { k: 'sourceNote', l: 'Source reference', t: 'text' }, { k: 'notes', l: 'Notes', t: 'area', w2: true }],
     cols: ['date', 'start', 'end', 'activity', 'type', 'dept', 'owner'], search: ['activity', 'notes', 'owner', 'location'] },
+  contacts: { title: 'Contacts', one: 'contact', sub: 'Production team, artist team, venue, vendors and client contacts in one place. Names are as written in the source; roles not stated are left blank.', status: 'group',
+    fields: [{ k: 'name', l: 'Name', t: 'text' }, { k: 'company', l: 'Company', t: 'text' }, { k: 'role', l: 'Role', t: 'text' }, { k: 'group', l: 'Group', t: 'sel', o: ['Production team', 'Artist team', 'Client', 'Venue', 'Vendor', 'Labor', 'Emergency', 'Other'] },
+      { k: 'dept', l: 'Department', t: 'sel', o: DEPARTMENTS }, { k: 'phone', l: 'Phone', t: 'text' }, { k: 'email', l: 'Email', t: 'text' }, { k: 'vendorId', l: 'Vendor record', t: 'ref', ref: 'vendors' }, { k: 'sourceDocId', l: 'Source document', t: 'ref', ref: 'documents' }, { k: 'notes', l: 'Notes', t: 'area', w2: true }],
+    cols: ['name', 'company', 'role', 'group', 'phone', 'email'], search: ['name', 'company', 'role', 'notes', 'email'] },
   documents: { title: 'Drawings & Documents', one: 'document', sub: 'Document register with classification and traceability. Original files stay where they are; the register links to them.', status: 'classification',
     fields: [{ k: 'title', l: 'Title', t: 'text' }, { k: 'docNo', l: 'Document number', t: 'text' }, { k: 'classification', l: 'Classification', t: 'sel', o: DOC_CLASSES }, { k: 'filename', l: 'Original filename', t: 'text' },
       { k: 'docDate', l: 'Document date', t: 'date' }, { k: 'revision', l: 'Revision', t: 'text' }, { k: 'year', l: 'Production year', t: 'text' }, { k: 'basis', l: 'Basis', t: 'sel', o: BASIS },
       { k: 'dept', l: 'Department', t: 'sel', o: DEPARTMENTS }, { k: 'source', l: 'Source', t: 'text' }, { k: 'received', l: 'File received', t: 'sel', o: ['Referenced — not received', 'Received'] }, { k: 'location', l: 'File location (link)', t: 'text' }, { k: 'notes', l: 'Notes', t: 'area', w2: true }],
     cols: ['docNo', 'title', 'classification', 'docDate', 'revision', 'dept', 'source', 'received'], search: ['title', 'docNo', 'filename', 'source', 'notes'] },
 };
-const LINKCOL: Record<string, string> = { elements: 'name', vendors: 'name', rider: 'item', documents: 'title', labor: 'position', schedule: 'activity' };
+const LINKCOL: Record<string, string> = { elements: 'name', vendors: 'name', rider: 'item', documents: 'title', labor: 'position', schedule: 'activity', contacts: 'name' };
 const REG_DEFAULTS: Record<string, any> = {
   elements: { dept: 'Production', name: '', qty: '', unit: '', spec: '', vendorId: '', owner: '', basis: 'Current', year: '', status: 'Preliminary', techApproval: 'Not Assessed', procurement: 'Not Started', availability: 'Unknown', po: '', cost: '', installed: 'Not Started', sourceDocId: '', sourceNote: '', notes: '' },
   vendors: { name: '', contact: '', dept: 'Production', scope: '', phone: '', email: '', quoteStatus: 'None', quoteRef: '', poStatus: 'Not Submitted', po: '', owner: '', notes: '' },
   rider: { item: '', dept: 'Production', requirement: '', provided: '', compliance: 'Pending Artist Review', acceptedBy: '', acceptedDate: '', venueApproval: 'Not Assessed', safetyApproval: 'Not Assessed', engineeringApproval: 'Not Assessed', sourceDocId: '', notes: '' },
   labor: { date: '', position: '', dept: 'Labor', qty: '', confirmed: '', callTime: '', reg: '', ot: '', dt: '', rate: '', cost: '', provider: '', crewLead: '', status: 'Preliminary', basis: 'Current', year: '', owner: '', sourceDocId: '', sourceNote: '', notes: '' },
   schedule: { date: '', start: '', end: '', activity: '', type: 'Other', dept: 'Production', location: '', area: '', owner: '', locked: 'Movable', basis: 'Current', year: '', sourceDocId: '', sourceNote: '', notes: '' },
+  contacts: { name: '', company: '', role: '', group: 'Other', dept: 'Production', phone: '', email: '', vendorId: '', sourceDocId: '', notes: '' },
   documents: { title: '', docNo: '', classification: 'Current production information', filename: '', docDate: '', revision: '', year: '', basis: 'Current', dept: 'Production', source: '', received: 'Referenced — not received', location: '', notes: '' },
 };
 const regChip = (v: string) => { const c = ({ 'Approved': 'ok', 'Complete': 'ok', 'Compliant': 'ok', 'Accepted Exception': 'prog', 'Accepted': 'ok', 'Issued': 'ok', 'Confirmed': 'ok', 'Verified': 'ok', 'Installed': 'ok', 'Ordered': 'prog', 'Blocked': 'bad', 'Rejected': 'bad', 'Non-Compliant': 'bad', 'Shortage': 'bad', 'Required': 'warn', 'Pending': 'warn', 'Pending Verification': 'warn', 'Awaiting Information': 'warn', 'Submitted for Approval': 'warn', 'Pending Artist Review': 'warn', 'Requested': 'warn', 'Not Submitted': 'warn', 'Referenced — not received': 'warn', 'Short': 'bad', 'Cancelled': 'na', 'Historical Reference': 'na', 'Not Applicable': 'na', 'Not Required': 'na' } as any)[v] || 'neu'; return `<span class="chip ${c}">${esc(v || '—')}</span>`; };
-function ensureRegs(p: any) { ['elements', 'vendors', 'rider', 'documents', 'labor', 'schedule'].forEach(k => { if (!Array.isArray(p[k])) p[k] = []; }); if (p.artist === undefined) p.artist = ''; if (p.phaseLabel === undefined) p.phaseLabel = ''; return p; }
+function ensureRegs(p: any) { ['elements', 'vendors', 'rider', 'documents', 'labor', 'schedule', 'contacts'].forEach(k => { if (!Array.isArray(p[k])) p[k] = []; }); if (p.artist === undefined) p.artist = ''; if (p.phaseLabel === undefined) p.phaseLabel = ''; return p; }
 const refName = (p: any, reg: string, id: string) => { if (!id) return ''; const r = (p[reg] || []).find((x: any) => x.id === id); return r ? (r.name || r.title || r.item) : '(missing)'; };
 function cellVal(p: any, key: string, f: FieldDef | undefined, r: any) {
   const v = r[key]; if (!f) return esc(v);
@@ -232,8 +238,8 @@ async function promote(key: string, id: string) {
 
 // ---------- Import Center: change-set staging and review ----------
 // A change set is {kind:'TD-PLAN-CHANGESET', id, title, target:{projectId?|newProject:true}, source:{...}, proposals:[{pid, entity, op, key?, match?, data, summary, source}]}
-const ENTITY_LABEL: any = { milestone: 'Milestone', schedule: 'Schedule item', labor: 'Labor call', project: 'Project', space: 'Show space', vendor: 'Vendor', element: 'Scope & equipment', rider: 'Rider item', document: 'Document', task: 'Assignment / task', deliverable: 'TD deliverable', issue: 'Issue / risk' };
-const ENTITY_REG: any = { vendor: 'vendors', element: 'elements', rider: 'rider', document: 'documents', labor: 'labor', schedule: 'schedule' };
+const ENTITY_LABEL: any = { contact: 'Contact', milestone: 'Milestone', schedule: 'Schedule item', labor: 'Labor call', project: 'Project', space: 'Show space', vendor: 'Vendor', element: 'Scope & equipment', rider: 'Rider item', document: 'Document', task: 'Assignment / task', deliverable: 'TD deliverable', issue: 'Issue / risk' };
+const ENTITY_REG: any = { vendor: 'vendors', element: 'elements', rider: 'rider', document: 'documents', labor: 'labor', schedule: 'schedule', contact: 'contacts' };
 function validateChangeset(cs: any): string[] {
   const e: string[] = [];
   if (!cs || cs.kind !== 'TD-PLAN-CHANGESET') return ['Not a TD PLAN change set (kind must be "TD-PLAN-CHANGESET").'];
@@ -248,6 +254,7 @@ function findTarget(p: any, x: any) {
   if (x.entity === 'deliverable') return p.deliverables.find((d: any) => d.id === x.match);
   if (x.entity === 'project') return p;
   if (x.entity === 'milestone') return p.milestones.find((m: any) => m.id === x.match);
+  if (x.entity === 'issue') return p.issues.find((i: any) => i.id === x.match || String(i.desc).toLowerCase().startsWith(String(x.match).toLowerCase()));
   if (x.entity === 'space') return p.spaces.find((sp: any) => sp.id === x.match || sp.name.toLowerCase() === String(x.match).toLowerCase());
   if (x.entity === 'task') return p.tasks.find((t: any) => t.id === x.match || t.name.toLowerCase() === String(x.match).toLowerCase());
   const reg = ENTITY_REG[x.entity]; if (reg) return p[reg].find((r: any) => r.id === x.match || (r.name || r.title || r.item || '').toLowerCase() === String(x.match).toLowerCase());
@@ -308,7 +315,8 @@ async function csCsv() {
   S.changesets.push(cs); UI.cs = cs.id; save(); render(); toast(`Staged ${proposals.length} proposals`);
 }
 function resolveKeys(cs: any, data: any) {
-  const out = clone(data);
+  const out = clone(data); const pp = csProject(cs);
+  if (out.vendorName) { const v = pp?.vendors?.find((x: any) => x.name.toLowerCase() === String(out.vendorName).toLowerCase()); out.vendorId = v ? v.id : ''; if (!v) out.notes = (out.notes ? out.notes + ' ' : '') + `[Vendor "${out.vendorName}" not found]`; delete out.vendorName; }
   ['vendorKey', 'sourceDocKey', 'spaceKey'].forEach(k => { if (out[k]) { const id = cs.keyMap[out[k]]; const tgt = k === 'vendorKey' ? 'vendorId' : k === 'sourceDocKey' ? 'sourceDocId' : 'spaceId'; out[tgt] = id || ''; if (!id) out.notes = (out.notes ? out.notes + ' ' : '') + `[Unresolved link: ${out[k]} — accept that proposal, then edit]`; delete out[k]; } });
   return out;
 }
@@ -368,5 +376,5 @@ const REG_ACTIONS: Record<string, (el: HTMLElement) => any> = {
   csImport: () => csImport(), csCsv: () => csCsv(), csOpen: (el) => { UI.cs = el.dataset.id; render(); },
   csRemove: async (el) => { const c = S.changesets.find((x: any) => x.id === el.dataset.id); if (!(await confirmDlg('Remove change set', `Remove “${esc(c.title)}” from staging? Accepted changes stay in the production record; pending and deferred proposals are discarded.`, 'Remove', true))) return; S.changesets = S.changesets.filter((x: any) => x !== c); if (UI.cs === c.id) UI.cs = null; save(); render(); },
   csDo: (el) => csDo(el.dataset.k!, el.dataset.id!), csAcceptAll: () => csAcceptAll(),
-  goReg: (el) => { const [key, field, val] = el.dataset.k!.split(':'); (UI.rf ||= {})[key] = { [field]: val }; UI.yoy = false; $('#modal').classList.remove('on'); location.hash = ({ elements: 'scope', vendors: 'vendors', rider: 'rider', documents: 'documents', labor: 'labor', schedule: 'schedule' } as any)[key]; if (key === 'labor') UI.ltab = 'reg'; render(); },
+  goReg: (el) => { const [key, field, val] = el.dataset.k!.split(':'); (UI.rf ||= {})[key] = { [field]: val }; UI.yoy = false; $('#modal').classList.remove('on'); location.hash = ({ elements: 'scope', vendors: 'vendors', rider: 'rider', documents: 'documents', labor: 'labor', schedule: 'schedule', contacts: 'contacts' } as any)[key]; if (key === 'labor') UI.ltab = 'reg'; render(); },
 };

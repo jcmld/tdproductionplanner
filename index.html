@@ -192,7 +192,7 @@ const EXPECTED_COUNTS = { 'Event Details': 3, 'Venue Details': 5, 'Production Pa
 // Source-defined RACI counts (spec section 11). Only the 17 TD-Responsible rows are known from the spec.
 const RACI_EXPECTED = { R: 17, C: 16, I: 1, A: 0, total: 34 };
 // TD PLAN — data model, persistence, project factory and calculations (no DOM here)
-const APP_VERSION = '1.4.0';
+const APP_VERSION = '1.5.0';
 const SCHEMA_VERSION = 2;
 const uid = (p = '') => p + (crypto && crypto.randomUUID ? crypto.randomUUID() : Date.now().toString(36) + Math.random().toString(36).slice(2));
 const nowISO = () => new Date().toISOString();
@@ -263,7 +263,7 @@ function blankProject(name = 'New Production') {
         status: 'Planning', archived: false, repo: '', notes: '', reportRev: 'A', createdAt: nowISO(), updatedAt: nowISO(),
         spaces: [], tasks: newTasks(), deliverables: newDeliverables(), milestones: newMilestones(), raci: newRaci(),
         issues: [], activity: [], customSections: [], demo: false,
-        artist: '', phaseLabel: '', elements: [], vendors: [], rider: [], documents: [], labor: [], schedule: [],
+        artist: '', phaseLabel: '', elements: [], vendors: [], rider: [], documents: [], labor: [], schedule: [], contacts: [],
     };
     const k = activePack();
     if (k) {
@@ -410,7 +410,7 @@ function validateProject(p) {
         e.push('Missing event name.');
     ['spaces', 'tasks', 'deliverables', 'milestones', 'raci', 'issues', 'activity'].forEach(k => { if (!Array.isArray(p[k]))
         e.push(`"${k}" must be a list.`); });
-    ['elements', 'vendors', 'rider', 'documents', 'labor', 'schedule'].forEach(k => { if (p[k] !== undefined && !Array.isArray(p[k]))
+    ['elements', 'vendors', 'rider', 'documents', 'labor', 'schedule', 'contacts'].forEach(k => { if (p[k] !== undefined && !Array.isArray(p[k]))
         e.push(`"${k}" must be a list.`); });
     if (e.length)
         return e;
@@ -441,6 +441,8 @@ function migrate(p) {
             p.labor = [];
         if (!Array.isArray(p.schedule))
             p.schedule = [];
+        if (!Array.isArray(p.contacts))
+            p.contacts = [];
     }
     if (p.schemaVersion < 2) {
         ['elements', 'vendors', 'rider', 'documents', 'labor'].forEach(k => { if (!Array.isArray(p[k]))
@@ -465,8 +467,8 @@ function reidentify(p) {
     c.issues.forEach((i) => { if (i.spaceId)
         i.spaceId = map[i.spaceId]; if (i.relatedTask)
         i.relatedTask = map[i.relatedTask] || null; i.id = uid('i_'); });
-    ['vendors', 'documents', 'elements', 'rider', 'labor'].forEach(k => (c[k] || []).forEach((r) => { map[r.id] = uid(k.slice(0, 2) + '_'); r.id = map[r.id]; }));
-    ['elements', 'rider', 'labor'].forEach(k => (c[k] || []).forEach((r) => { if (r.vendorId)
+    ['vendors', 'documents', 'elements', 'rider', 'labor', 'schedule', 'contacts'].forEach(k => (c[k] || []).forEach((r) => { map[r.id] = uid(k.slice(0, 2) + '_'); r.id = map[r.id]; }));
+    ['elements', 'rider', 'labor', 'schedule', 'contacts'].forEach(k => (c[k] || []).forEach((r) => { if (r.vendorId)
         r.vendorId = map[r.vendorId] || ''; if (r.sourceDocId)
         r.sourceDocId = map[r.sourceDocId] || ''; }));
     return c;
@@ -975,7 +977,7 @@ const NAV = [
     ['projects', 'Projects', ''], ['dashboard', 'Dashboard', ''], ['import', 'Import Center', ''], ['setup', 'Event Setup', ''], ['spaces', 'Show Spaces', ''], ['workflow', 'Production Workflow', ''],
     ['assignments', 'Assignments', ''], ['deliverables', 'TD Deliverables', ''], ['checklist', 'Master Checklist', ''], ['scope', 'Scope & Equipment', ''], ['vendors', 'Vendors', ''], ['rider', 'Rider & Exceptions', ''],
     ['raci', 'RACI', ''], ['guide', 'Process Reference', ''], ['documents', 'Drawings & Documents', ''], ['schedule', 'Schedule', ''],
-    ['labor', 'Labor', ''], ['contacts', 'Contacts', '1.2'], ['verify', 'Systems & Show Ready', '1.2'], ['issues', 'Issues & Decisions', ''], ['reports', 'Reports & Closeout', ''],
+    ['labor', 'Labor', ''], ['contacts', 'Contacts', ''], ['verify', 'Systems & Show Ready', '1.2'], ['issues', 'Issues & Decisions', ''], ['reports', 'Reports & Closeout', ''],
     ['integrations', 'TD Applications', '2.0'], ['prefs', 'Settings', ''],
 ];
 function renderNav() {
@@ -1013,7 +1015,7 @@ function render() {
     renderHeader();
     const v = UI.view;
     const p = P();
-    const views = { projects: viewProjects, dashboard: viewDashboard, setup: viewSetup, spaces: viewSpaces, workflow: viewWorkflow, deliverables: viewDeliverables, checklist: viewChecklist, raci: viewRaci, issues: viewIssues, reports: viewReports, prefs: viewPrefs, import: viewImport, assignments: viewAssignments, scope: () => viewRegister('elements'), vendors: () => viewRegister('vendors'), rider: () => viewRegister('rider'), documents: () => viewRegister('documents'), guide: viewGuide, schedule: () => viewRegister('schedule'), labor: () => viewRegister('labor'), resources: () => viewRegister('labor') };
+    const views = { projects: viewProjects, dashboard: viewDashboard, setup: viewSetup, spaces: viewSpaces, workflow: viewWorkflow, deliverables: viewDeliverables, checklist: viewChecklist, raci: viewRaci, issues: viewIssues, reports: viewReports, prefs: viewPrefs, import: viewImport, assignments: viewAssignments, scope: () => viewRegister('elements'), vendors: () => viewRegister('vendors'), rider: () => viewRegister('rider'), documents: () => viewRegister('documents'), guide: viewGuide, schedule: () => viewRegister('schedule'), contacts: () => viewRegister('contacts'), labor: () => viewRegister('labor'), resources: () => viewRegister('labor') };
     let html;
     if (v.startsWith('td-'))
         html = p ? viewDeliverable(v.toUpperCase()) : noProject();
@@ -1549,7 +1551,7 @@ function viewPrefs() {
 const PLANNED = {
     documents: ['Drawings & Documents', '1.1', 'Central document register: document number, title, department, revision, author, reviewer, approval status, file location and distribution history. Superseded revisions stay accessible; a new revision never inherits approval.', 'Deliverable revisions and approvals are already tracked on each TD deliverable page.'],
     schedule_old: ['Schedule', '1.2', 'List, calendar and timeline views; deadlines relative to load-in with preview before recalculation; locked deadlines; ICS export in the venue time zone.', 'Key dates are entered in Event Setup and drive the dashboard countdowns. Due dates on tasks, deliverables and milestones feed Upcoming Deadlines.'],
-    contacts: ['Contacts', '1.2', 'Production team, department heads, venue, vendors, client, labor, trucking and emergency contacts, linked to tasks, deliverables and issues; show-book export.', 'Production team roles are entered in Event Setup.'],
+    contacts_old: ['Contacts', '1.2', 'Production team, department heads, venue, vendors, client, labor, trucking and emergency contacts, linked to tasks, deliverables and issues; show-book export.', 'Production team roles are entered in Event Setup.'],
     resources_old: ['Labor', '1.2', 'Labor positions, requested versus confirmed crew, call times, crew leads and providers, with shortage flags.', 'Equipment is tracked now in Scope & Equipment. Labor items can be held there (department Labor) and their confirmation shows on the dashboard.'],
     verify: ['Systems & Show Ready', '1.2', 'Field verification per space for Audio, Video, Lighting, House/Staging, Platform and Visual Services, IT and Presenter Support; evidence, corrective actions; failed critical checks block readiness; 60-minute Show Ready countdown. The application records verification; it does not certify rigging, electrical or other safety-critical systems.', 'A department-level readiness matrix is already working on the Show Spaces page.'],
     integrations: ['TD Applications', '2.0', 'Validated JSON imports from TD LED, TD PROJ, TD AUDIO, TD LIGHT, TD POWER, TD RIG and TD PHOTO. Each imported record carries source application, source ID, source version and import date. Specialist calculations stay in each designer app.', 'No integrations are connected. The record schema below is reserved.'],
@@ -1581,6 +1583,7 @@ const PROTECTED = {
     documents: r => r.classification === 'Approved decision',
     labor: r => r.status === 'Confirmed',
     schedule: r => r.locked === 'Locked',
+    contacts: () => false,
 };
 const REG = {
     elements: { title: 'Scope & Equipment', one: 'item', sub: 'Production elements and equipment. Technical approval, procurement, availability, PO and installation are tracked as separate fields.', status: 'status',
@@ -1612,23 +1615,28 @@ const REG = {
             { k: 'dept', l: 'Department', t: 'sel', o: DEPARTMENTS }, { k: 'location', l: 'Location', t: 'text' }, { k: 'area', l: 'Area', t: 'text' }, { k: 'owner', l: 'Owner / by', t: 'text' }, { k: 'locked', l: 'Lock', t: 'sel', o: ['Movable', 'Locked'] },
             { k: 'basis', l: 'Basis', t: 'sel', o: BASIS }, { k: 'year', l: 'Production year', t: 'text' }, { k: 'sourceDocId', l: 'Source document', t: 'ref', ref: 'documents' }, { k: 'sourceNote', l: 'Source reference', t: 'text' }, { k: 'notes', l: 'Notes', t: 'area', w2: true }],
         cols: ['date', 'start', 'end', 'activity', 'type', 'dept', 'owner'], search: ['activity', 'notes', 'owner', 'location'] },
+    contacts: { title: 'Contacts', one: 'contact', sub: 'Production team, artist team, venue, vendors and client contacts in one place. Names are as written in the source; roles not stated are left blank.', status: 'group',
+        fields: [{ k: 'name', l: 'Name', t: 'text' }, { k: 'company', l: 'Company', t: 'text' }, { k: 'role', l: 'Role', t: 'text' }, { k: 'group', l: 'Group', t: 'sel', o: ['Production team', 'Artist team', 'Client', 'Venue', 'Vendor', 'Labor', 'Emergency', 'Other'] },
+            { k: 'dept', l: 'Department', t: 'sel', o: DEPARTMENTS }, { k: 'phone', l: 'Phone', t: 'text' }, { k: 'email', l: 'Email', t: 'text' }, { k: 'vendorId', l: 'Vendor record', t: 'ref', ref: 'vendors' }, { k: 'sourceDocId', l: 'Source document', t: 'ref', ref: 'documents' }, { k: 'notes', l: 'Notes', t: 'area', w2: true }],
+        cols: ['name', 'company', 'role', 'group', 'phone', 'email'], search: ['name', 'company', 'role', 'notes', 'email'] },
     documents: { title: 'Drawings & Documents', one: 'document', sub: 'Document register with classification and traceability. Original files stay where they are; the register links to them.', status: 'classification',
         fields: [{ k: 'title', l: 'Title', t: 'text' }, { k: 'docNo', l: 'Document number', t: 'text' }, { k: 'classification', l: 'Classification', t: 'sel', o: DOC_CLASSES }, { k: 'filename', l: 'Original filename', t: 'text' },
             { k: 'docDate', l: 'Document date', t: 'date' }, { k: 'revision', l: 'Revision', t: 'text' }, { k: 'year', l: 'Production year', t: 'text' }, { k: 'basis', l: 'Basis', t: 'sel', o: BASIS },
             { k: 'dept', l: 'Department', t: 'sel', o: DEPARTMENTS }, { k: 'source', l: 'Source', t: 'text' }, { k: 'received', l: 'File received', t: 'sel', o: ['Referenced — not received', 'Received'] }, { k: 'location', l: 'File location (link)', t: 'text' }, { k: 'notes', l: 'Notes', t: 'area', w2: true }],
         cols: ['docNo', 'title', 'classification', 'docDate', 'revision', 'dept', 'source', 'received'], search: ['title', 'docNo', 'filename', 'source', 'notes'] },
 };
-const LINKCOL = { elements: 'name', vendors: 'name', rider: 'item', documents: 'title', labor: 'position', schedule: 'activity' };
+const LINKCOL = { elements: 'name', vendors: 'name', rider: 'item', documents: 'title', labor: 'position', schedule: 'activity', contacts: 'name' };
 const REG_DEFAULTS = {
     elements: { dept: 'Production', name: '', qty: '', unit: '', spec: '', vendorId: '', owner: '', basis: 'Current', year: '', status: 'Preliminary', techApproval: 'Not Assessed', procurement: 'Not Started', availability: 'Unknown', po: '', cost: '', installed: 'Not Started', sourceDocId: '', sourceNote: '', notes: '' },
     vendors: { name: '', contact: '', dept: 'Production', scope: '', phone: '', email: '', quoteStatus: 'None', quoteRef: '', poStatus: 'Not Submitted', po: '', owner: '', notes: '' },
     rider: { item: '', dept: 'Production', requirement: '', provided: '', compliance: 'Pending Artist Review', acceptedBy: '', acceptedDate: '', venueApproval: 'Not Assessed', safetyApproval: 'Not Assessed', engineeringApproval: 'Not Assessed', sourceDocId: '', notes: '' },
     labor: { date: '', position: '', dept: 'Labor', qty: '', confirmed: '', callTime: '', reg: '', ot: '', dt: '', rate: '', cost: '', provider: '', crewLead: '', status: 'Preliminary', basis: 'Current', year: '', owner: '', sourceDocId: '', sourceNote: '', notes: '' },
     schedule: { date: '', start: '', end: '', activity: '', type: 'Other', dept: 'Production', location: '', area: '', owner: '', locked: 'Movable', basis: 'Current', year: '', sourceDocId: '', sourceNote: '', notes: '' },
+    contacts: { name: '', company: '', role: '', group: 'Other', dept: 'Production', phone: '', email: '', vendorId: '', sourceDocId: '', notes: '' },
     documents: { title: '', docNo: '', classification: 'Current production information', filename: '', docDate: '', revision: '', year: '', basis: 'Current', dept: 'Production', source: '', received: 'Referenced — not received', location: '', notes: '' },
 };
 const regChip = (v) => { const c = { 'Approved': 'ok', 'Complete': 'ok', 'Compliant': 'ok', 'Accepted Exception': 'prog', 'Accepted': 'ok', 'Issued': 'ok', 'Confirmed': 'ok', 'Verified': 'ok', 'Installed': 'ok', 'Ordered': 'prog', 'Blocked': 'bad', 'Rejected': 'bad', 'Non-Compliant': 'bad', 'Shortage': 'bad', 'Required': 'warn', 'Pending': 'warn', 'Pending Verification': 'warn', 'Awaiting Information': 'warn', 'Submitted for Approval': 'warn', 'Pending Artist Review': 'warn', 'Requested': 'warn', 'Not Submitted': 'warn', 'Referenced — not received': 'warn', 'Short': 'bad', 'Cancelled': 'na', 'Historical Reference': 'na', 'Not Applicable': 'na', 'Not Required': 'na' }[v] || 'neu'; return `<span class="chip ${c}">${esc(v || '—')}</span>`; };
-function ensureRegs(p) { ['elements', 'vendors', 'rider', 'documents', 'labor', 'schedule'].forEach(k => { if (!Array.isArray(p[k]))
+function ensureRegs(p) { ['elements', 'vendors', 'rider', 'documents', 'labor', 'schedule', 'contacts'].forEach(k => { if (!Array.isArray(p[k]))
     p[k] = []; }); if (p.artist === undefined)
     p.artist = ''; if (p.phaseLabel === undefined)
     p.phaseLabel = ''; return p; }
@@ -1882,8 +1890,8 @@ async function promote(key, id) {
 }
 // ---------- Import Center: change-set staging and review ----------
 // A change set is {kind:'TD-PLAN-CHANGESET', id, title, target:{projectId?|newProject:true}, source:{...}, proposals:[{pid, entity, op, key?, match?, data, summary, source}]}
-const ENTITY_LABEL = { milestone: 'Milestone', schedule: 'Schedule item', labor: 'Labor call', project: 'Project', space: 'Show space', vendor: 'Vendor', element: 'Scope & equipment', rider: 'Rider item', document: 'Document', task: 'Assignment / task', deliverable: 'TD deliverable', issue: 'Issue / risk' };
-const ENTITY_REG = { vendor: 'vendors', element: 'elements', rider: 'rider', document: 'documents', labor: 'labor', schedule: 'schedule' };
+const ENTITY_LABEL = { contact: 'Contact', milestone: 'Milestone', schedule: 'Schedule item', labor: 'Labor call', project: 'Project', space: 'Show space', vendor: 'Vendor', element: 'Scope & equipment', rider: 'Rider item', document: 'Document', task: 'Assignment / task', deliverable: 'TD deliverable', issue: 'Issue / risk' };
+const ENTITY_REG = { vendor: 'vendors', element: 'elements', rider: 'rider', document: 'documents', labor: 'labor', schedule: 'schedule', contact: 'contacts' };
 function validateChangeset(cs) {
     const e = [];
     if (!cs || cs.kind !== 'TD-PLAN-CHANGESET')
@@ -1908,6 +1916,8 @@ function findTarget(p, x) {
         return p;
     if (x.entity === 'milestone')
         return p.milestones.find((m) => m.id === x.match);
+    if (x.entity === 'issue')
+        return p.issues.find((i) => i.id === x.match || String(i.desc).toLowerCase().startsWith(String(x.match).toLowerCase()));
     if (x.entity === 'space')
         return p.spaces.find((sp) => sp.id === x.match || sp.name.toLowerCase() === String(x.match).toLowerCase());
     if (x.entity === 'task')
@@ -2033,6 +2043,14 @@ async function csCsv() {
 }
 function resolveKeys(cs, data) {
     const out = clone(data);
+    const pp = csProject(cs);
+    if (out.vendorName) {
+        const v = pp?.vendors?.find((x) => x.name.toLowerCase() === String(out.vendorName).toLowerCase());
+        out.vendorId = v ? v.id : '';
+        if (!v)
+            out.notes = (out.notes ? out.notes + ' ' : '') + `[Vendor "${out.vendorName}" not found]`;
+        delete out.vendorName;
+    }
     ['vendorKey', 'sourceDocKey', 'spaceKey'].forEach(k => { if (out[k]) {
         const id = cs.keyMap[out[k]];
         const tgt = k === 'vendorKey' ? 'vendorId' : k === 'sourceDocKey' ? 'sourceDocId' : 'spaceId';
@@ -2230,7 +2248,7 @@ const REG_ACTIONS = {
         return; S.changesets = S.changesets.filter((x) => x !== c); if (UI.cs === c.id)
         UI.cs = null; save(); render(); },
     csDo: (el) => csDo(el.dataset.k, el.dataset.id), csAcceptAll: () => csAcceptAll(),
-    goReg: (el) => { const [key, field, val] = el.dataset.k.split(':'); (UI.rf || (UI.rf = {}))[key] = { [field]: val }; UI.yoy = false; $('#modal').classList.remove('on'); location.hash = { elements: 'scope', vendors: 'vendors', rider: 'rider', documents: 'documents', labor: 'labor', schedule: 'schedule' }[key]; if (key === 'labor')
+    goReg: (el) => { const [key, field, val] = el.dataset.k.split(':'); (UI.rf || (UI.rf = {}))[key] = { [field]: val }; UI.yoy = false; $('#modal').classList.remove('on'); location.hash = { elements: 'scope', vendors: 'vendors', rider: 'rider', documents: 'documents', labor: 'labor', schedule: 'schedule', contacts: 'contacts' }[key]; if (key === 'labor')
         UI.ltab = 'reg'; render(); },
 };
 // TD PLAN v1.1 — assignments by person and production-record dashboard section

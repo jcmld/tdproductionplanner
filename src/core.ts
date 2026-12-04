@@ -1,5 +1,5 @@
 // TD PLAN — data model, persistence, project factory and calculations (no DOM here)
-const APP_VERSION = '1.4.0';
+const APP_VERSION = '1.5.0';
 const SCHEMA_VERSION = 2;
 
 const uid = (p = ''): string => p + (crypto && (crypto as any).randomUUID ? (crypto as any).randomUUID() : Date.now().toString(36) + Math.random().toString(36).slice(2));
@@ -62,7 +62,7 @@ function blankProject(name = 'New Production'): any {
     status: 'Planning', archived: false, repo: '', notes: '', reportRev: 'A', createdAt: nowISO(), updatedAt: nowISO(),
     spaces: [], tasks: newTasks(), deliverables: newDeliverables(), milestones: newMilestones(), raci: newRaci(),
     issues: [], activity: [], customSections: [], demo: false,
-    artist: '', phaseLabel: '', elements: [], vendors: [], rider: [], documents: [], labor: [], schedule: [],
+    artist: '', phaseLabel: '', elements: [], vendors: [], rider: [], documents: [], labor: [], schedule: [], contacts: [],
   };
   const k = activePack(); if (k) { p.tasks = packTasks(k); if (k.raci?.length) p.raci = packRaci(k); applyPackDefs(p, k); p.templateVersion = k.version; }
   return p;
@@ -163,7 +163,7 @@ function validateProject(p: any): string[] {
   if (!p.id || typeof p.id !== 'string') e.push('Missing project id.');
   if (!p.name || typeof p.name !== 'string') e.push('Missing event name.');
   ['spaces','tasks','deliverables','milestones','raci','issues','activity'].forEach(k => { if (!Array.isArray(p[k])) e.push(`"${k}" must be a list.`); });
-  ['elements','vendors','rider','documents','labor','schedule'].forEach(k => { if (p[k] !== undefined && !Array.isArray(p[k])) e.push(`"${k}" must be a list.`); });
+  ['elements','vendors','rider','documents','labor','schedule','contacts'].forEach(k => { if (p[k] !== undefined && !Array.isArray(p[k])) e.push(`"${k}" must be a list.`); });
   if (e.length) return e;
   const spaces = new Set(p.spaces.map((s: any) => s.id)), tasks = new Set(p.tasks.map((t: any) => t.id)), dels = new Set(p.deliverables.map((d: any) => d.id)), ms = new Set(p.milestones.map((m: any) => m.id));
   p.tasks.forEach((t: any) => {
@@ -179,7 +179,7 @@ function validateProject(p: any): string[] {
 }
 function migrate(p: any): any {
   if (!p.schemaVersion) p.schemaVersion = 1;
-  if (p.schemaVersion >= 2) { if (!Array.isArray(p.labor)) p.labor = []; if (!Array.isArray(p.schedule)) p.schedule = []; }
+  if (p.schemaVersion >= 2) { if (!Array.isArray(p.labor)) p.labor = []; if (!Array.isArray(p.schedule)) p.schedule = []; if (!Array.isArray(p.contacts)) p.contacts = []; }
   if (p.schemaVersion < 2) { ['elements', 'vendors', 'rider', 'documents', 'labor'].forEach(k => { if (!Array.isArray(p[k])) p[k] = []; }); p.artist ??= ''; p.phaseLabel ??= ''; p.schemaVersion = 2; }
   return p;
 }
@@ -191,8 +191,8 @@ function reidentify(p: any) { const map: Record<string, string> = {}; const c = 
   c.tasks.forEach((t: any) => { if (t.spaceId) t.spaceId = map[t.spaceId]; t.deps = t.deps.map((d: string) => map[d]); });
   c.deliverables.forEach((d: any) => { if (d.spaceId) d.spaceId = map[d.spaceId]; });
   c.issues.forEach((i: any) => { if (i.spaceId) i.spaceId = map[i.spaceId]; if (i.relatedTask) i.relatedTask = map[i.relatedTask] || null; i.id = uid('i_'); });
-  ['vendors', 'documents', 'elements', 'rider', 'labor'].forEach(k => (c[k] || []).forEach((r: any) => { map[r.id] = uid(k.slice(0, 2) + '_'); r.id = map[r.id]; }));
-  ['elements', 'rider', 'labor'].forEach(k => (c[k] || []).forEach((r: any) => { if (r.vendorId) r.vendorId = map[r.vendorId] || ''; if (r.sourceDocId) r.sourceDocId = map[r.sourceDocId] || ''; }));
+  ['vendors', 'documents', 'elements', 'rider', 'labor', 'schedule', 'contacts'].forEach(k => (c[k] || []).forEach((r: any) => { map[r.id] = uid(k.slice(0, 2) + '_'); r.id = map[r.id]; }));
+  ['elements', 'rider', 'labor', 'schedule', 'contacts'].forEach(k => (c[k] || []).forEach((r: any) => { if (r.vendorId) r.vendorId = map[r.vendorId] || ''; if (r.sourceDocId) r.sourceDocId = map[r.sourceDocId] || ''; }));
   return c; }
 
 // ---------- persistence: IndexedDB, then localStorage, else memory ----------
