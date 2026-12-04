@@ -23,13 +23,13 @@ function prodMetrics(p: any) {
   const rider = p.rider.filter((r: any) => (!F.dept || r.dept === F.dept) && r.compliance !== 'Not Applicable');
   const asg = assignmentRows(p).filter((t: any) => (!F.dept || t.dept === F.dept) && (!F.owner || String(t.assignee).toLowerCase().includes(F.owner.toLowerCase())) && !isNA(taskStatus(p, t)));
   const drawings = p.deliverables.filter((d: any) => d.applicable && (!F.dept || d.dept === F.dept));
-  const labor = live.filter((e: any) => e.dept === 'Labor');
+  const laborCalls = (p.labor || []).filter((l: any) => l.basis !== 'Historical' && !['Cancelled', 'Not Applicable'].includes(l.status));
   return {
     asgOpen: asg.filter((t: any) => !isDone(taskStatus(p, t))).length, asgDone: asg.filter((t: any) => isDone(taskStatus(p, t))).length,
     quotes: vend.filter((v: any) => v.quoteStatus === 'Requested').length + live.filter((e: any) => e.procurement === 'Quote Requested').length,
     pos: vend.filter((v: any) => v.poStatus === 'Not Submitted' || v.poStatus === 'Submitted').length,
     verify: live.filter((e: any) => ['Preliminary', 'Pending Verification', 'Awaiting Information'].includes(e.status)).length, verifyTotal: live.length,
-    labor: labor.length, laborOk: labor.filter((e: any) => e.availability === 'Confirmed').length,
+    labor: laborCalls.length, laborOk: laborCalls.filter((l: any) => l.status === 'Confirmed').length,
     drawOk: drawings.filter((d: any) => d.status === 'Complete').length, drawTotal: drawings.length, drawPending: drawings.filter((d: any) => d.status === 'Awaiting Approval').length,
     riderOk: rider.filter((r: any) => r.compliance === 'Compliant' || r.compliance === 'Accepted Exception').length, riderTotal: rider.length,
     exceptions: rider.filter((r: any) => r.compliance === 'Accepted Exception').length,
@@ -49,7 +49,7 @@ function dashboardProduction(p: any) {
     ${t('elements:status:Pending Verification', 'Equipment to verify', String(m.verify), `of ${m.verifyTotal} current items`, m.verify ? 'warn' : '')}
     ${t('vendors:quoteStatus:Requested', 'Pending quotations', String(m.quotes))}
     ${t('vendors:poStatus:Not Submitted', 'Outstanding purchase orders', String(m.pos), 'vendors without an issued PO', m.pos ? 'warn' : '')}
-    ${t('elements:dept:Labor', 'Labor confirmed', m.labor ? `${m.laborOk} / ${m.labor}` : 'Not tracked', m.labor ? '' : 'no labor items yet')}
+    ${t('labor:status:Requested', 'Labor calls confirmed', m.labor ? `${m.laborOk} / ${m.labor}` : 'Not Applicable', m.labor ? 'current labor calls' : 'no current labor calls yet')}
     ${t('draw', 'Drawings complete', m.drawTotal ? `${m.drawOk} / ${m.drawTotal}` : 'Not Applicable', `${m.drawPending} awaiting approval`)}
     ${t('rider:compliance:Accepted Exception', 'Rider compliance', m.riderTotal ? `${m.riderOk} / ${m.riderTotal}` : 'Not Applicable', 'compliant or accepted')}
     ${t('rider:compliance:Accepted Exception', 'Approved exceptions', String(m.exceptions), m.approvalsOpen ? `${m.approvalsOpen} still need venue / safety / engineering` : '', m.approvalsOpen ? 'warn' : '')}

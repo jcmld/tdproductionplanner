@@ -128,6 +128,9 @@ document.addEventListener('change', (e) => {
   if (dmap[el.id]) { const o = el.id.startsWith('df') ? (UI.df ||= {}) : (UI.af ||= {}); o[dmap[el.id]] = el.value; render(); return; }
   if (el.id === 'aOpen') { (UI.af ||= {}).open = el.checked; render(); return; }
   if (el.id === 'csF') { UI.csF = el.value; render(); return; }
+  if (el.id === 'lgYear') { UI.lgYear = el.value; render(); return; }
+  if (el.id === 'lyYear') { UI.lyYear = el.value; render(); return; }
+  if (el.id === 'yoyYear') { UI.yoyYear = el.value; render(); return; }
   const a = el.dataset.actChange; const p = P();
   if (a === 'done') { const t = p.tasks.find((x: any) => x.id === el.dataset.id); changeStatus('t', t, el.checked ? 'Complete' : 'In Progress'); return; }
   if (a === 'sel') { el.checked ? UI.sel.add(el.dataset.id) : UI.sel.delete(el.dataset.id); render(); return; }

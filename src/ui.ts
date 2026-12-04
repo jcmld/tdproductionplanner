@@ -93,7 +93,7 @@ const NAV: [string, string, string][] = [
   ['projects', 'Projects', ''], ['dashboard', 'Dashboard', ''], ['import', 'Import Center', ''], ['setup', 'Event Setup', ''], ['spaces', 'Show Spaces', ''], ['workflow', 'Production Workflow', ''],
   ['assignments', 'Assignments', ''], ['deliverables', 'TD Deliverables', ''], ['checklist', 'Master Checklist', ''], ['scope', 'Scope & Equipment', ''], ['vendors', 'Vendors', ''], ['rider', 'Rider & Exceptions', ''],
   ['raci', 'RACI', ''], ['guide', 'Process Reference', ''], ['documents', 'Drawings & Documents', ''], ['schedule', 'Schedule', '1.2'],
-  ['contacts', 'Contacts', '1.2'], ['resources', 'Labor', '1.2'], ['verify', 'Systems & Show Ready', '1.2'], ['issues', 'Issues & Decisions', ''], ['reports', 'Reports & Closeout', ''],
+  ['labor', 'Labor', ''], ['contacts', 'Contacts', '1.2'], ['verify', 'Systems & Show Ready', '1.2'], ['issues', 'Issues & Decisions', ''], ['reports', 'Reports & Closeout', ''],
   ['integrations', 'TD Applications', '2.0'], ['prefs', 'Settings', ''],
 ];
 function renderNav() {
@@ -120,7 +120,7 @@ function render() {
   if (UI.space !== 'all' && UI.space !== 'event' && !P()?.spaces.some((s: any) => s.id === UI.space)) UI.space = 'all';
   renderNav(); renderHeader();
   const v = UI.view; const p = P();
-  const views: any = { projects: viewProjects, dashboard: viewDashboard, setup: viewSetup, spaces: viewSpaces, workflow: viewWorkflow, deliverables: viewDeliverables, checklist: viewChecklist, raci: viewRaci, issues: viewIssues, reports: viewReports, prefs: viewPrefs, import: viewImport, assignments: viewAssignments, scope: () => viewRegister('elements'), vendors: () => viewRegister('vendors'), rider: () => viewRegister('rider'), documents: () => viewRegister('documents'), guide: viewGuide };
+  const views: any = { projects: viewProjects, dashboard: viewDashboard, setup: viewSetup, spaces: viewSpaces, workflow: viewWorkflow, deliverables: viewDeliverables, checklist: viewChecklist, raci: viewRaci, issues: viewIssues, reports: viewReports, prefs: viewPrefs, import: viewImport, assignments: viewAssignments, scope: () => viewRegister('elements'), vendors: () => viewRegister('vendors'), rider: () => viewRegister('rider'), documents: () => viewRegister('documents'), guide: viewGuide, labor: () => viewRegister('labor'), resources: () => viewRegister('labor') };
   let html: string;
   if (v.startsWith('td-')) html = p ? viewDeliverable(v.toUpperCase()) : noProject();
   else if (views[v]) html = (p || v === 'projects' || v === 'prefs' || v === 'import' || v === 'guide') ? views[v]() : noProject();
