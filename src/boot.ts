@@ -110,7 +110,7 @@ const ACTIONS: Record<string, (el: HTMLElement) => any> = {
   srcImport: () => sourceImport(),
 };
 
-Object.assign(ACTIONS, REG_ACTIONS, {
+Object.assign(ACTIONS, REG_ACTIONS, PACK_ACTIONS, {
   aPerson: (el: HTMLElement) => { (UI.af ||= {}).person = el.dataset.k; location.hash = 'assignments'; render(); },
   drillP: (el: HTMLElement) => { const k = el.dataset.k; if (k === 'asg') { UI.af = { open: true }; location.hash = 'assignments'; } else if (k === 'draw') location.hash = 'deliverables'; else if (k === 'road') { UI.af = { st: 'Blocked' }; location.hash = 'assignments'; } render(); },
 });
@@ -161,7 +161,7 @@ window.addEventListener('hashchange', route);
 (async function boot() {
   try { const c = (window as any).claude; if (c?.use) c.use('downloads').then((d: any) => { DL = d; }).catch(() => { }); } catch { }
   const saved = await Store.open();
-  if (saved && Array.isArray(saved.projects)) { S.projects = saved.projects.map(migrate); S.activeId = saved.activeId; S.lists = saved.lists || S.lists; S.prefs = saved.prefs || {}; S.changesets = saved.changesets || []; }
+  if (saved && Array.isArray(saved.projects)) { S.projects = saved.projects.map(migrate); S.activeId = saved.activeId; S.lists = saved.lists || S.lists; S.prefs = saved.prefs || {}; S.changesets = saved.changesets || []; S.templatePack = saved.templatePack || null; S.templatePackAt = saved.templatePackAt || ''; }
   if (!S.projects.length) { const d = demoProject(); S.projects.push(d); S.activeId = d.id; save(); }
   if (!S.projects.some((p: any) => p.id === S.activeId)) S.activeId = S.projects[0]?.id || null;
   route();

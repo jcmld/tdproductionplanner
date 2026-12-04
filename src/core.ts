@@ -1,5 +1,5 @@
 // TD PLAN — data model, persistence, project factory and calculations (no DOM here)
-const APP_VERSION = '1.1.0';
+const APP_VERSION = '1.2.0';
 const SCHEMA_VERSION = 2;
 
 const uid = (p = ''): string => p + (crypto && (crypto as any).randomUUID ? (crypto as any).randomUUID() : Date.now().toString(36) + Math.random().toString(36).slice(2));
@@ -54,7 +54,7 @@ function newSpace(name: string, type: string, depts: string[]) {
   return { id: uid('s_'), name, type, depts: DEPT_SET(depts), readiness: Object.fromEntries(DEPARTMENTS.map(d => [d, 'Not Tested'])), lead: '', notes: '' };
 }
 function blankProject(name = 'New Production'): any {
-  return {
+  const p: any = {
     id: uid('p_'), app: 'TD-PLAN', schemaVersion: SCHEMA_VERSION, templateVersion: TEMPLATE_VERSION,
     name, client: '', showNumber: '', venue: '', cityState: '', timeZone: Intl.DateTimeFormat().resolvedOptions().timeZone || 'America/Los_Angeles',
     td: '', producer: '', prodManager: '', projectManager: '', businessType: '', opportunity: '', executionModel: 'Producer-led',
@@ -64,6 +64,8 @@ function blankProject(name = 'New Production'): any {
     issues: [], activity: [], customSections: [], demo: false,
     artist: '', phaseLabel: '', elements: [], vendors: [], rider: [], documents: [],
   };
+  const k = activePack(); if (k) { p.tasks = packTasks(k); if (k.raci?.length) p.raci = packRaci(k); applyPackDefs(p, k); p.templateVersion = k.version; }
+  return p;
 }
 
 // ---------- project duplication (clean template) ----------

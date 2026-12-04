@@ -14,7 +14,7 @@ const pctTxt = (d: number, t: number) => t ? `${Math.round(d / t * 100)}%` : 'No
 const bar = (d: number, t: number) => `<div class="bar" role="progressbar" aria-valuenow="${t ? Math.round(d / t * 100) : 0}"><i style="width:${t ? d / t * 100 : 0}%"></i></div>`;
 
 let saveTimer: any = null;
-function save() { const p = P(); if (p) p.updatedAt = nowISO(); clearTimeout(saveTimer); saveTimer = setTimeout(() => Store.save({ projects: S.projects, activeId: S.activeId, lists: S.lists, prefs: S.prefs, changesets: S.changesets || [] }), 250); }
+function save() { const p = P(); if (p) p.updatedAt = nowISO(); clearTimeout(saveTimer); saveTimer = setTimeout(() => Store.save({ projects: S.projects, activeId: S.activeId, lists: S.lists, prefs: S.prefs, changesets: S.changesets || [], templatePack: S.templatePack || null, templatePackAt: S.templatePackAt || '' }), 250); }
 function log(text: string) { const p = P(); if (p) { p.activity.unshift({ id: uid('a_'), at: nowISO(), text }); if (p.activity.length > 400) p.activity.length = 400; } }
 function toast(msg: string) { const t = $('#toast'); t.textContent = msg; t.classList.add('on'); clearTimeout((t as any)._h); (t as any)._h = setTimeout(() => t.classList.remove('on'), 2600); }
 
@@ -74,7 +74,7 @@ function findRec(kind: string, id: string): any {
   const p = P(); if (!p) return null;
   return ({ p: () => p, t: () => p.tasks.find((x: any) => x.id === id), d: () => p.deliverables.find((x: any) => x.id === id), m: () => p.milestones.find((x: any) => x.id === id), s: () => p.spaces.find((x: any) => x.id === id), i: () => p.issues.find((x: any) => x.id === id), r: () => p.raci.find((x: any) => x.id === id) } as any)[kind]?.();
 }
-const RERENDER_KEYS = new Set(['name', 'due', 'critical', 'priority', 'techStatus', 'executionModel', 'loadIn', 'showStart', 'timeZone', 'type', 'spaceId', 'severity', 'status', 'archived', 'applicable']);
+const RERENDER_KEYS = new Set(['businessType', 'opportunity', 'name', 'due', 'critical', 'priority', 'techStatus', 'executionModel', 'loadIn', 'showStart', 'timeZone', 'type', 'spaceId', 'severity', 'status', 'archived', 'applicable']);
 function bindField(el: HTMLInputElement) {
   const [kind, id, key] = (el.dataset.b || '').split(':'); const rec = findRec(kind, id); if (!rec) return;
   const val: any = el.type === 'checkbox' ? el.checked : el.value;
@@ -92,7 +92,7 @@ function bindField(el: HTMLInputElement) {
 const NAV: [string, string, string][] = [
   ['projects', 'Projects', ''], ['dashboard', 'Dashboard', ''], ['import', 'Import Center', ''], ['setup', 'Event Setup', ''], ['spaces', 'Show Spaces', ''], ['workflow', 'Production Workflow', ''],
   ['assignments', 'Assignments', ''], ['deliverables', 'TD Deliverables', ''], ['checklist', 'Master Checklist', ''], ['scope', 'Scope & Equipment', ''], ['vendors', 'Vendors', ''], ['rider', 'Rider & Exceptions', ''],
-  ['raci', 'RACI', ''], ['documents', 'Drawings & Documents', ''], ['schedule', 'Schedule', '1.2'],
+  ['raci', 'RACI', ''], ['guide', 'Process Reference', ''], ['documents', 'Drawings & Documents', ''], ['schedule', 'Schedule', '1.2'],
   ['contacts', 'Contacts', '1.2'], ['resources', 'Labor', '1.2'], ['verify', 'Systems & Show Ready', '1.2'], ['issues', 'Issues & Decisions', ''], ['reports', 'Reports & Closeout', ''],
   ['integrations', 'TD Applications', '2.0'], ['prefs', 'Settings', ''],
 ];
@@ -120,10 +120,10 @@ function render() {
   if (UI.space !== 'all' && UI.space !== 'event' && !P()?.spaces.some((s: any) => s.id === UI.space)) UI.space = 'all';
   renderNav(); renderHeader();
   const v = UI.view; const p = P();
-  const views: any = { projects: viewProjects, dashboard: viewDashboard, setup: viewSetup, spaces: viewSpaces, workflow: viewWorkflow, deliverables: viewDeliverables, checklist: viewChecklist, raci: viewRaci, issues: viewIssues, reports: viewReports, prefs: viewPrefs, import: viewImport, assignments: viewAssignments, scope: () => viewRegister('elements'), vendors: () => viewRegister('vendors'), rider: () => viewRegister('rider'), documents: () => viewRegister('documents') };
+  const views: any = { projects: viewProjects, dashboard: viewDashboard, setup: viewSetup, spaces: viewSpaces, workflow: viewWorkflow, deliverables: viewDeliverables, checklist: viewChecklist, raci: viewRaci, issues: viewIssues, reports: viewReports, prefs: viewPrefs, import: viewImport, assignments: viewAssignments, scope: () => viewRegister('elements'), vendors: () => viewRegister('vendors'), rider: () => viewRegister('rider'), documents: () => viewRegister('documents'), guide: viewGuide };
   let html: string;
   if (v.startsWith('td-')) html = p ? viewDeliverable(v.toUpperCase()) : noProject();
-  else if (views[v]) html = (p || v === 'projects' || v === 'prefs' || v === 'import') ? views[v]() : noProject();
+  else if (views[v]) html = (p || v === 'projects' || v === 'prefs' || v === 'import' || v === 'guide') ? views[v]() : noProject();
   else html = viewPlanned(v);
   $('#main').innerHTML = html;
   document.body.classList.toggle('navOpen', UI.nav);
