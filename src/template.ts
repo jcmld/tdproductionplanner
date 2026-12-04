@@ -4,7 +4,7 @@
 const TEMPLATE_VERSION = '0.1-interim';
 
 const DEPARTMENTS = ['Audio','Video','LED','Projection','Lighting','Scenic','Staging','Rigging','Power','Communications','Network/IT','SFX','Labor','Logistics','Production'];
-const SPACE_TYPES = ['General Session','Breakout Room','Executive Meeting','Exhibit Hall','Registration','Speaker Ready Room','Green Room','Video Village','Production Office','FOH','Rehearsal Room','Custom Space'];
+const SPACE_TYPES = ['General Session','Concert','Breakout Room','Executive Meeting','Exhibit Hall','Registration','Speaker Ready Room','Green Room','Video Village','Production Office','FOH','Rehearsal Room','Custom Space'];
 const STATUSES = ['Not Started','In Progress','Awaiting Response','Awaiting Approval','Blocked','Complete','Not Applicable'];
 const PRIORITIES = ['Low','Normal','High'];
 const VERIFY = ['Not Tested','Pass','Fail','Not Applicable'];

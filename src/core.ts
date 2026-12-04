@@ -1,5 +1,5 @@
 // TD PLAN — data model, persistence, project factory and calculations (no DOM here)
-const APP_VERSION = '1.5.2';
+const APP_VERSION = '1.5.3';
 const SCHEMA_VERSION = 2;
 
 const uid = (p = ''): string => p + (crypto && (crypto as any).randomUUID ? (crypto as any).randomUUID() : Date.now().toString(36) + Math.random().toString(36).slice(2));
@@ -59,7 +59,7 @@ function blankProject(name = 'New Production'): any {
     name, client: '', showNumber: '', venue: '', cityState: '', timeZone: Intl.DateTimeFormat().resolvedOptions().timeZone || 'America/Los_Angeles',
     td: '', producer: '', prodManager: '', projectManager: '', businessType: '', opportunity: '', executionModel: 'Producer-led',
     surveyStart: '', surveyEnd: '', loadIn: '', rehearsal: '', showStart: '', showEnd: '', strike: '',
-    status: 'Planning', archived: false, repo: '', notes: '', reportRev: 'A', createdAt: nowISO(), updatedAt: nowISO(),
+    status: 'Planning', archived: false, repo: '', navigatorUrl: '', notes: '', reportRev: 'A', createdAt: nowISO(), updatedAt: nowISO(),
     spaces: [], tasks: newTasks(), deliverables: newDeliverables(), milestones: newMilestones(), raci: newRaci(),
     issues: [], activity: [], customSections: [], demo: false,
     artist: '', phaseLabel: '', elements: [], vendors: [], rider: [], documents: [], labor: [], schedule: [], contacts: [],

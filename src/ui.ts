@@ -93,7 +93,7 @@ function findRec(kind: string, id: string): any {
   const p = P(); if (!p) return null;
   return ({ p: () => p, t: () => p.tasks.find((x: any) => x.id === id), d: () => p.deliverables.find((x: any) => x.id === id), m: () => p.milestones.find((x: any) => x.id === id), s: () => p.spaces.find((x: any) => x.id === id), i: () => p.issues.find((x: any) => x.id === id), r: () => p.raci.find((x: any) => x.id === id) } as any)[kind]?.();
 }
-const RERENDER_KEYS = new Set(['businessType', 'opportunity', 'name', 'due', 'critical', 'priority', 'techStatus', 'executionModel', 'loadIn', 'showStart', 'timeZone', 'type', 'spaceId', 'severity', 'status', 'archived', 'applicable']);
+const RERENDER_KEYS = new Set(['navigatorUrl', 'businessType', 'opportunity', 'name', 'due', 'critical', 'priority', 'techStatus', 'executionModel', 'loadIn', 'showStart', 'timeZone', 'type', 'spaceId', 'severity', 'status', 'archived', 'applicable']);
 function bindField(el: HTMLInputElement) {
   const [kind, id, key] = (el.dataset.b || '').split(':'); const rec = findRec(kind, id); if (!rec) return;
   const val: any = el.type === 'checkbox' ? el.checked : el.value;

@@ -135,7 +135,7 @@ pre.code{background:var(--in);border:1px solid var(--line);border-radius:6px;pad
 //         'proposed' = interim application content pending reconciliation with the source workbook
 const TEMPLATE_VERSION = '0.1-interim';
 const DEPARTMENTS = ['Audio', 'Video', 'LED', 'Projection', 'Lighting', 'Scenic', 'Staging', 'Rigging', 'Power', 'Communications', 'Network/IT', 'SFX', 'Labor', 'Logistics', 'Production'];
-const SPACE_TYPES = ['General Session', 'Breakout Room', 'Executive Meeting', 'Exhibit Hall', 'Registration', 'Speaker Ready Room', 'Green Room', 'Video Village', 'Production Office', 'FOH', 'Rehearsal Room', 'Custom Space'];
+const SPACE_TYPES = ['General Session', 'Concert', 'Breakout Room', 'Executive Meeting', 'Exhibit Hall', 'Registration', 'Speaker Ready Room', 'Green Room', 'Video Village', 'Production Office', 'FOH', 'Rehearsal Room', 'Custom Space'];
 const STATUSES = ['Not Started', 'In Progress', 'Awaiting Response', 'Awaiting Approval', 'Blocked', 'Complete', 'Not Applicable'];
 const PRIORITIES = ['Low', 'Normal', 'High'];
 const VERIFY = ['Not Tested', 'Pass', 'Fail', 'Not Applicable'];
@@ -196,7 +196,7 @@ const EXPECTED_COUNTS = { 'Event Details': 3, 'Venue Details': 5, 'Production Pa
 // Source-defined RACI counts (spec section 11). Only the 17 TD-Responsible rows are known from the spec.
 const RACI_EXPECTED = { R: 17, C: 16, I: 1, A: 0, total: 34 };
 // TD PLAN — data model, persistence, project factory and calculations (no DOM here)
-const APP_VERSION = '1.5.2';
+const APP_VERSION = '1.5.3';
 const SCHEMA_VERSION = 2;
 const uid = (p = '') => p + (crypto && crypto.randomUUID ? crypto.randomUUID() : Date.now().toString(36) + Math.random().toString(36).slice(2));
 const nowISO = () => new Date().toISOString();
@@ -264,7 +264,7 @@ function blankProject(name = 'New Production') {
         name, client: '', showNumber: '', venue: '', cityState: '', timeZone: Intl.DateTimeFormat().resolvedOptions().timeZone || 'America/Los_Angeles',
         td: '', producer: '', prodManager: '', projectManager: '', businessType: '', opportunity: '', executionModel: 'Producer-led',
         surveyStart: '', surveyEnd: '', loadIn: '', rehearsal: '', showStart: '', showEnd: '', strike: '',
-        status: 'Planning', archived: false, repo: '', notes: '', reportRev: 'A', createdAt: nowISO(), updatedAt: nowISO(),
+        status: 'Planning', archived: false, repo: '', navigatorUrl: '', notes: '', reportRev: 'A', createdAt: nowISO(), updatedAt: nowISO(),
         spaces: [], tasks: newTasks(), deliverables: newDeliverables(), milestones: newMilestones(), raci: newRaci(),
         issues: [], activity: [], customSections: [], demo: false,
         artist: '', phaseLabel: '', elements: [], vendors: [], rider: [], documents: [], labor: [], schedule: [], contacts: [],
@@ -986,7 +986,7 @@ function findRec(kind, id) {
         return null;
     return { p: () => p, t: () => p.tasks.find((x) => x.id === id), d: () => p.deliverables.find((x) => x.id === id), m: () => p.milestones.find((x) => x.id === id), s: () => p.spaces.find((x) => x.id === id), i: () => p.issues.find((x) => x.id === id), r: () => p.raci.find((x) => x.id === id) }[kind]?.();
 }
-const RERENDER_KEYS = new Set(['businessType', 'opportunity', 'name', 'due', 'critical', 'priority', 'techStatus', 'executionModel', 'loadIn', 'showStart', 'timeZone', 'type', 'spaceId', 'severity', 'status', 'archived', 'applicable']);
+const RERENDER_KEYS = new Set(['navigatorUrl', 'businessType', 'opportunity', 'name', 'due', 'critical', 'priority', 'techStatus', 'executionModel', 'loadIn', 'showStart', 'timeZone', 'type', 'spaceId', 'severity', 'status', 'archived', 'applicable']);
 function bindField(el) {
     const [kind, id, key] = (el.dataset.b || '').split(':');
     const rec = findRec(kind, id);
@@ -1198,7 +1198,8 @@ function viewSetup() {
         `<div class="panel form"><h3>Event</h3><div class="fg">
     ${fld('Event name (required)', inp(b('name'), p.name, 'text', 'required'))}${fld('Client', inp(b('client'), p.client))}${fld('Show number', inp(b('showNumber'), p.showNumber))}
     ${fld('Venue', inp(b('venue'), p.venue))}${fld('City and state', inp(b('cityState'), p.cityState))}${fld('Event time zone (required)', inp(b('timeZone'), p.timeZone, 'text', 'list="tzs"'))}
-    ${fld('Featured artist', inp(b('artist'), p.artist || ''))}${fld('Current phase (as stated)', inp(b('phaseLabel'), p.phaseLabel || '', 'text', 'placeholder="Calculated from milestones if blank"'))}${fld('Project status', sel(b('status'), PROJECT_STATUS, p.status))}${fld('File repository (link)', inp(b('repo'), p.repo, 'url', 'placeholder="https://"'))}</div>
+    ${fld('Featured artist', inp(b('artist'), p.artist || ''))}${fld('Current phase (as stated)', inp(b('phaseLabel'), p.phaseLabel || '', 'text', 'placeholder="Calculated from milestones if blank"'))}${fld('Project status', sel(b('status'), PROJECT_STATUS, p.status))}${fld('File repository (link)', inp(b('repo'), p.repo, 'url', 'placeholder="https://"'))}
+    ${fld('Navigator order (link)', `<div class="row" style="flex-wrap:nowrap">${inp(b('navigatorUrl'), p.navigatorUrl || '', 'url', 'placeholder="https:// — paste the Navigator order link" aria-label="Navigator order link"')}${/^https:\/\//i.test(p.navigatorUrl || '') ? `<a class="btn sm" href="${esc(p.navigatorUrl)}" target="_blank" rel="noopener">Open</a>` : ''}</div>`)}</div>
     <datalist id="tzs">${['America/Los_Angeles', 'America/Denver', 'America/Phoenix', 'America/Chicago', 'America/New_York', 'America/Toronto', 'Pacific/Honolulu', 'Europe/London', 'Europe/Paris', 'Asia/Singapore', 'Asia/Tokyo', 'Australia/Sydney'].map(t => `<option value="${t}">`).join('')}</datalist>
     <h3>Production team</h3><div class="fg">${fld('Technical Director', inp(b('td'), p.td))}${fld('Producer', inp(b('producer'), p.producer))}${fld('Production Manager', inp(b('prodManager'), p.prodManager))}${fld('Project Manager', inp(b('projectManager'), p.projectManager))}</div>
     <h3>Engagement</h3><div class="fg">
@@ -1537,7 +1538,7 @@ function reportBody(p, k) {
     const rows = (head, body) => `<table class="rt"><thead><tr>${head.map(h => `<th>${esc(h)}</th>`).join('')}</tr></thead><tbody>${body.map(r => `<tr>${r.map(c => `<td>${c}</td>`).join('')}</tr>`).join('') || `<tr><td colspan="${head.length}">None</td></tr>`}</tbody></table>`;
     if (k === 'exec')
         return ['Executive Production Status Report', `<div class="rk"><div><b>${m.daysToLoadIn ?? '—'}</b>Days to load-in</div><div><b>${pctTxt(m.delDone, m.delApplicable)}</b>TD deliverables</div><div><b>${pctTxt(m.clDone, m.clApplicable)}</b>Checklist</div><div><b>${m.over.length}</b>Overdue</div><div><b>${m.critIssues.length}</b>Critical issues</div><div><b>${m.spacesReady.length}/${p.spaces.length}</b>Spaces ready</div></div>
-    <h4>Event</h4>${rows(['Client', 'Venue', 'Load-in', 'Shows', 'Strike', 'Execution model'], [[esc(p.client), esc(p.venue + (p.cityState ? ', ' + p.cityState : '')), fmtDate(p.loadIn), `${fmtDate(p.showStart)} – ${fmtDate(p.showEnd)}`, fmtDate(p.strike), esc(p.executionModel)]])}
+    <h4>Event</h4>${rows(['Client', 'Venue', 'Load-in', 'Shows', 'Strike', 'Execution model', 'Navigator'], [[esc(p.client), esc(p.venue + (p.cityState ? ', ' + p.cityState : '')), fmtDate(p.loadIn), `${fmtDate(p.showStart)} – ${fmtDate(p.showEnd)}`, fmtDate(p.strike), esc(p.executionModel), /^https:\/\//i.test(p.navigatorUrl || '') ? `<a href="${esc(p.navigatorUrl)}">Order link</a>` : '—']])}
     <h4>Phases</h4>${rows(['Phase', 'Milestones complete'], m.phases.map(ph => [esc(ph.name), ph.total ? `${ph.done} / ${ph.total}` : 'Not Applicable']))}
     <h4>Critical issues</h4>${rows(['#', 'Issue', 'Responsible', 'Due', 'Status'], m.critIssues.map((i) => [String(i.num), esc(i.desc), esc(i.owner), fmtDate(i.due), esc(i.status)]))}
     <h4>Space readiness</h4>${rows(['Space', 'Type', 'Ready'], p.spaces.map((s) => [esc(s.name), esc(s.type), spaceReady(s) === null ? 'Not Applicable' : spaceReady(s) ? 'Ready' : 'Not ready']))}`];
