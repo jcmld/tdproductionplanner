@@ -1,0 +1,1732 @@
+<!DOCTYPE html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
+<title>TD Production Planner</title>
+<link rel="preconnect" href="https://fonts.googleapis.com"><link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&display=swap" rel="stylesheet">
+<style>
+/* VOICE: production control software — calm, dense, exact. IDEA: a show-control console; the event name is the slate.
+   PICTURE: the live dashboard and checklist are the picture. COLOUR/TYPE: TD family black-and-gold, Inter. LAYOUT: fixed left rail, slate header, panels. */
+:root{color-scheme:dark;--bg:#101113;--nav:#17181B;--panel:#1C1D21;--gold:#D5B16A;--ink:#F4F2ED;--mut:#A0A3AB;--line:#35373D;--ok:#6f9f78;--warn:#d9a441;--bad:#d4574e;--na:#7c7f87;--prog:#7d9ac0;--in:#141518}
+*{box-sizing:border-box;min-width:0}
+html,body{margin:0;background:var(--bg);color:var(--ink);font:14px/1.45 Inter,system-ui,-apple-system,Segoe UI,Roboto,sans-serif;overflow-x:clip}
+a{color:var(--gold)}button,input,select,textarea{font:inherit;color:inherit}
+@media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
+#app{display:grid;grid-template-columns:232px minmax(0,1fr);min-height:100vh}
+#nav{background:var(--nav);border-right:1px solid var(--line);position:sticky;top:0;height:100vh;overflow:auto;padding:14px 10px;display:flex;flex-direction:column;gap:10px;z-index:30}
+.brand b{display:block;color:var(--gold);letter-spacing:.06em;font-size:15px}.brand span{color:var(--mut);font-size:12px}
+#nav nav{display:flex;flex-direction:column;gap:1px}
+#nav a{color:var(--ink);text-decoration:none;padding:8px 10px;border-radius:6px;display:flex;justify-content:space-between;align-items:center;min-height:36px}
+#nav a:hover{background:#222328}#nav a.on{background:#26231c;color:var(--gold);box-shadow:inset 3px 0 0 var(--gold)}
+.tag{font-size:10px;color:var(--mut);border:1px solid var(--line);border-radius:4px;padding:0 4px}
+.store{font-size:11.5px;color:var(--mut);margin-top:auto;border-top:1px solid var(--line);padding-top:10px}
+#hdr{position:sticky;top:0;z-index:20;background:rgba(16,17,19,.97);border-bottom:1px solid var(--line);padding:12px 22px;display:flex;gap:14px;align-items:center}
+.ev{flex:1}.evName{margin:0;color:var(--gold);font-weight:800;font-size:clamp(24px,3vw,38px);line-height:1.05;letter-spacing:-.01em}
+.demo{font-size:12px;font-weight:600;color:var(--bg);background:var(--gold);border-radius:4px;padding:2px 6px;vertical-align:middle}
+.meta{display:flex;flex-wrap:wrap;gap:6px 18px;color:var(--mut);margin-top:6px;align-items:center}.meta b{color:var(--ink);font-weight:600}.meta .gold b{color:var(--gold)}
+.meta select{padding:3px 6px;min-height:30px;width:auto;max-width:280px}.meta label.sp{display:inline-flex;gap:6px;align-items:center}
+.hdrR{display:flex;flex-direction:column;align-items:flex-end;gap:6px}.app{font-size:11px;color:var(--mut);letter-spacing:.08em}
+#projSel{max-width:240px}
+.navT{display:none;background:none;border:1px solid var(--line);border-radius:6px;width:44px;height:44px;font-size:20px;cursor:pointer}
+#main{padding:18px 22px 60px;max-width:1500px}
+.ph{display:flex;justify-content:space-between;gap:12px;align-items:flex-end;flex-wrap:wrap;margin:4px 0 14px}.ph h2{margin:0;font-size:22px}.sub{color:var(--mut);margin:4px 0 0;max-width:900px}.crumb{margin:0;color:var(--mut);font-size:12px}
+.panel{background:var(--panel);border:1px solid var(--line);border-radius:8px;padding:14px 16px;margin-bottom:14px}
+.panel h3{margin:0 0 10px;font-size:15px}.mt{margin-top:18px!important}
+.empty{text-align:center;padding:40px}
+.row{display:flex;gap:8px;align-items:center;flex-wrap:wrap}.row.end{justify-content:flex-end}.sb{justify-content:space-between}.wrap{flex-wrap:wrap}
+.btn{background:#26282d;border:1px solid var(--line);border-radius:6px;padding:8px 13px;min-height:38px;cursor:pointer;text-decoration:none;color:var(--ink);display:inline-flex;align-items:center;gap:6px;white-space:nowrap}
+.btn:hover{border-color:#55585f}.btn.gold{background:var(--gold);color:#17140c;border-color:var(--gold);font-weight:600}.btn.ghost{background:transparent}.btn.danger{color:#f0a19a;border-color:#5a2f2c}.btn.danger:not(.ghost){background:var(--bad);color:#fff}
+.btn.sm{padding:4px 9px;min-height:30px;font-size:12.5px}
+:focus-visible{outline:2px solid var(--gold);outline-offset:2px}
+input,select,textarea{background:var(--in);border:1px solid var(--line);border-radius:6px;padding:7px 9px;min-height:36px;width:100%}
+textarea{resize:vertical}input[type=checkbox],input[type=radio]{width:auto;min-height:0;accent-color:var(--gold)}input.big{width:20px;height:20px}
+.tools{display:flex;gap:8px;align-items:center;flex-wrap:wrap;margin-bottom:10px}.tools input[type=search]{max-width:300px}.tools select{width:auto}
+.ck{display:inline-flex;gap:6px;align-items:center;white-space:nowrap;cursor:pointer}
+.muted{color:var(--mut)}.small{font-size:12px}.nw{white-space:nowrap}.strong{font-weight:600}.r{text-align:right}.warnTxt{color:var(--warn)}
+.note{background:#24211a;border:1px solid #4a3f28;border-radius:6px;padding:9px 12px;color:#e6d6b0;font-size:13px}
+table{width:100%;border-collapse:collapse}th{text-align:left;color:var(--mut);font-weight:500;font-size:12px;padding:7px 8px;border-bottom:1px solid var(--line)}td{padding:7px 8px;border-bottom:1px solid #2a2c31;vertical-align:top}
+tr.cur td{background:#211f1a}tr.hl td{background:#2a2518}
+.chip{display:inline-block;font-size:11.5px;padding:2px 7px;border-radius:999px;border:1px solid var(--line);white-space:nowrap;text-decoration:none;color:var(--ink)}
+.chip.ok{border-color:#3e5f45;color:#a9d3b0;background:#1d2a20}.chip.warn{border-color:#6a5222;color:#f0cd86;background:#2b2416}.chip.bad{border-color:#6e2f2a;color:#f5aaa3;background:#2e1b1a}.chip.na{color:var(--na)}.chip.prog{border-color:#3b4b63;color:#b8cbe6;background:#1b222d}
+.chip .x{background:none;border:0;cursor:pointer;padding:0 0 0 4px}
+select.st,select.vr{width:auto;font-size:12.5px;padding:4px 6px;min-height:30px}
+select.ok{color:#a9d3b0}select.warn{color:#f0cd86}select.bad{color:#f5aaa3}select.na{color:var(--na)}select.prog{color:#b8cbe6}
+.kpis{display:grid;grid-template-columns:repeat(auto-fill,minmax(170px,1fr));gap:10px;margin-bottom:14px}
+.kpi{background:var(--panel);border:1px solid var(--line);border-radius:8px;padding:12px;text-align:left;cursor:pointer;display:flex;flex-direction:column;gap:2px;min-height:96px}
+.kpi:hover{border-color:var(--gold)}.kl{color:var(--mut);font-size:12px}.kv{font-size:28px;font-weight:700;font-variant-numeric:tabular-nums}.ks{color:var(--mut);font-size:11.5px}
+.kpi.bad .kv{color:var(--bad)}.kpi.warn .kv{color:var(--warn)}
+.grid2{display:grid;grid-template-columns:minmax(0,1.2fr) minmax(0,1fr);gap:14px}.grid2>.panel{margin-bottom:14px}
+.att{list-style:none;margin:0;padding:0}.att li{display:grid;grid-template-columns:minmax(0,1fr) auto auto;gap:10px;align-items:center;padding:7px 0;border-bottom:1px solid #2a2c31}
+.att li.lv0{box-shadow:inset 3px 0 0 var(--bad);padding-left:8px}.att li.lv1,.att li.lv2{box-shadow:inset 3px 0 0 #8c3d37;padding-left:8px}
+.lnk{background:none;border:0;padding:0;color:var(--ink);text-align:left;cursor:pointer;text-decoration:underline;text-decoration-color:#55585f;text-underline-offset:3px}.lnk:hover{color:var(--gold)}
+.bar{height:7px;background:#2a2c31;border-radius:4px;overflow:hidden;margin:5px 0 10px}.bar i{display:block;height:100%;background:var(--gold)}
+.phase .row{font-size:13px}
+.scroll{overflow-x:auto}
+.mx th,.mx td{text-align:center;white-space:nowrap}.mx th[scope=row]{text-align:left}.mx td.off{color:#4a4c52}
+.fg{display:grid;grid-template-columns:repeat(auto-fill,minmax(220px,1fr));gap:10px 14px;margin-bottom:14px}
+.f{display:flex;flex-direction:column;gap:4px}.f>span{font-size:12px;color:var(--mut)}.f.w2{grid-column:1/-1}
+.spaces{display:grid;grid-template-columns:repeat(auto-fill,minmax(380px,1fr));gap:14px}.spaces .panel{margin:0}
+input.h{font-size:16px;font-weight:600;background:transparent;border-color:transparent;max-width:70%}input.h:hover,input.h:focus{border-color:var(--line)}
+.depts{display:flex;flex-wrap:wrap;gap:6px}.tg{border:1px solid var(--line);border-radius:999px;padding:4px 10px;font-size:12px;cursor:pointer;display:inline-flex;gap:6px;align-items:center;color:var(--mut)}.tg.on{color:var(--ink);border-color:#6b5a35;background:#26221a}.tg input{position:absolute;opacity:0;pointer-events:none}
+.tg:has(input:focus-visible){outline:2px solid var(--gold)}
+.wf input.sm{width:120px}
+.def{background:var(--in);border:1px solid var(--line);border-radius:6px;padding:8px 10px;margin-bottom:12px}.def p{margin:4px 0 0}
+.dates{display:grid;grid-template-columns:auto 1fr;gap:4px 14px;font-size:13px}.dates dt{color:var(--mut)}.dates dd{margin:0}
+.tl{list-style:none;padding:0;margin:12px 0 0;border-left:2px solid var(--line)}.tl li{padding:4px 0 8px 12px;position:relative}.tl li::before{content:'';position:absolute;left:-6px;top:9px;width:10px;height:10px;border-radius:50%;background:var(--gold)}
+.hist{font-size:12px;color:var(--mut);padding-left:16px}
+.cl td{vertical-align:middle}.cl tr.done .tname{color:var(--mut);text-decoration-line:line-through}.cl tr.na{opacity:.6}.cl input[type=text],.cl input[type=date]{min-height:32px;padding:4px 6px;font-size:12.5px}
+.cl .grp th{background:#18191c;color:var(--ink);font-size:13px;font-weight:600;padding:9px 8px;position:sticky;top:0}.cl .grp th{display:table-cell}.cl .grp th span+span{float:right}
+.tags{display:flex;gap:4px;flex-wrap:wrap;margin-top:3px}
+.bulk{display:flex;gap:8px;align-items:center;flex-wrap:wrap;background:#26221a;border:1px solid #6b5a35;border-radius:6px;padding:8px 10px;margin-bottom:10px}
+.rc{display:inline-grid;place-items:center;width:24px;height:24px;border-radius:5px;font-weight:700;font-size:12px}.rR{background:var(--gold);color:#17140c}.rC{background:#2f3b4d;color:#c8d8ee}.rI{background:#33353b}.rA{background:#4b2c2a;color:#f5aaa3}
+pre.code{background:var(--in);border:1px solid var(--line);border-radius:6px;padding:10px;overflow-x:auto;font-size:12px}
+#modal{position:fixed;inset:0;background:rgba(0,0,0,.6);display:none;align-items:flex-start;justify-content:center;padding:6vh 14px;z-index:100;overflow:auto}#modal.on{display:flex}
+.dlg{background:var(--panel);border:1px solid var(--line);border-radius:10px;width:min(480px,100%);padding:18px}.dlg.wide{width:min(820px,100%)}.dlg h2{margin:0 0 12px;font-size:18px;color:var(--gold)}.dlgB{max-height:65vh;overflow:auto}.dlgB textarea{margin-top:6px}
+.err{color:var(--bad);min-height:1em;margin:8px 0}
+.deps{border:1px solid var(--line);border-radius:6px;margin-top:6px}.depList{max-height:180px;overflow:auto;display:flex;flex-direction:column;gap:3px;margin-top:6px}.depList .ck{white-space:normal;font-size:12.5px}
+#toast{position:fixed;bottom:20px;left:50%;transform:translateX(-50%) translateY(80px);background:#2a2c31;border:1px solid var(--gold);padding:10px 16px;border-radius:8px;transition:transform .2s;z-index:200}#toast.on{transform:translateX(-50%) translateY(0)}
+/* reports */
+.report{border-radius:8px;padding:24px;margin-top:4px}.report.print{background:#fff;color:#111}.report.dark{background:var(--panel);color:var(--ink);border:1px solid var(--line)}
+.rpage{border:0}.rpage>thead td,.rpage>tbody>tr>td{border:0;padding:0}
+.rh{border-bottom:2px solid var(--gold);padding-bottom:8px;margin-bottom:14px}.rEv{font-size:34px;font-weight:800;color:#8a6a24;line-height:1.05}.report.dark .rEv{color:var(--gold)}
+.rMeta{display:flex;gap:6px 18px;flex-wrap:wrap;font-size:12px;margin-top:4px}
+.report h4{margin:16px 0 6px;font-size:14px}.rt th{color:inherit;opacity:.7}.report.print .rt td,.report.print .rt th{border-color:#ddd}
+.rk{display:grid;grid-template-columns:repeat(auto-fill,minmax(120px,1fr));gap:8px}.rk div{border:1px solid #ccc;border-radius:6px;padding:8px;font-size:12px}.rk b{display:block;font-size:22px}.report.dark .rk div{border-color:var(--line)}
+.rf{font-size:11px;opacity:.6;margin-top:18px}
+@media(max-width:1100px){.grid2{grid-template-columns:minmax(0,1fr)}}
+@media(max-width:860px){
+  #app{grid-template-columns:minmax(0,1fr)}
+  #nav{position:fixed;left:0;top:0;width:260px;transform:translateX(-100%);transition:transform .2s;box-shadow:4px 0 20px rgba(0,0,0,.5)}
+  body.navOpen #nav{transform:none}.navT{display:block}
+  #hdr{padding:10px 12px;flex-wrap:wrap}.hdrR{width:100%;flex-direction:row;justify-content:space-between}#projSel{max-width:none}
+  #main{padding:12px}.spaces{grid-template-columns:minmax(0,1fr)}
+}
+@media(max-width:600px){
+  table{font-size:13px}.stack thead{display:none}.stack tr{display:grid;padding-block:10px;border-bottom:1px solid var(--line)}
+  .stack td{display:flow-root;border:0;padding:3px 0;padding-inline-start:7.5em;text-align:start}.stack td::before{content:attr(data-l);float:inline-start;width:7em;margin-inline-start:-7.5em;color:var(--mut);font-size:12px}.stack td:empty{display:none}
+  .cl.stack tr{grid-template-columns:28px 32px minmax(0,1fr);column-gap:6px}.cl.stack td{padding-inline-start:0}.cl.stack td::before{display:none}
+  .cl.stack td:nth-child(n+4){grid-column:1/-1;display:grid;grid-template-columns:6.5em minmax(0,1fr);align-items:center;padding-inline-start:66px}.cl.stack td:nth-child(n+4)::before{display:block;margin:0;width:auto}
+  .cl.stack td:last-child{display:block}.cl.stack td:last-child::before{display:none}.app{display:none}
+  .cl .grp{display:block}.cl .grp th{display:block}.kpis{grid-template-columns:repeat(2,minmax(0,1fr))}.kv{font-size:22px}
+  .meta{gap:4px 12px;font-size:12.5px}.tools input[type=search]{max-width:none}.att li{grid-template-columns:minmax(0,1fr) auto}.att li>span:last-child{grid-column:1/-1}
+}
+@page{margin:14mm;@bottom-right{content:"Page " counter(page) " of " counter(pages);font:10px Inter,sans-serif}}
+@media print{
+  #nav,#hdr,.noprint,.ph,#toast{display:none!important}#app{display:block}#main{padding:0;max-width:none}html,body{background:#fff}
+  .report{padding:0;border:0}.report.dark{background:#fff;color:#111}.report.dark .rEv{color:#8a6a24}.rpage>thead{display:table-header-group}.rt tr{break-inside:avoid}
+}
+</style>
+<script>new MutationObserver(()=>{for(const c of document.querySelectorAll('.stack td:not([data-l])')){let i=0,p=c;while(p=p.previousElementSibling)i+=p.colSpan;const t=c.closest('table');const h=t&&t.tHead&&t.tHead.rows[0];c.dataset.l=h&&h.cells[i]?h.cells[i].textContent:''}}).observe(document,{childList:true,subtree:true})</script>
+</head><body>
+<div id="app"><aside id="nav"></aside><div><header id="hdr"><div class="ev"><h1 class="evName">TD Production Planner</h1><div class="meta">Loading projects…</div></div></header><main id="main"></main></div></div>
+<div id="modal"></div><div id="toast" role="status" aria-live="polite"></div>
+<script>{
+"use strict";
+// TD PLAN — source template layer. Version-controlled data, kept separate from UI and project data.
+// origin: 'source' = taken verbatim from the spec's restatement of a source document
+//         'proposed' = interim application content pending reconciliation with the source workbook
+const TEMPLATE_VERSION = '0.1-interim';
+const DEPARTMENTS = ['Audio', 'Video', 'LED', 'Projection', 'Lighting', 'Scenic', 'Staging', 'Rigging', 'Power', 'Communications', 'Network/IT', 'SFX', 'Labor', 'Logistics', 'Production'];
+const SPACE_TYPES = ['General Session', 'Breakout Room', 'Executive Meeting', 'Exhibit Hall', 'Registration', 'Speaker Ready Room', 'Green Room', 'Video Village', 'Production Office', 'FOH', 'Rehearsal Room', 'Custom Space'];
+const STATUSES = ['Not Started', 'In Progress', 'Awaiting Response', 'Awaiting Approval', 'Blocked', 'Complete', 'Not Applicable'];
+const PRIORITIES = ['Low', 'Normal', 'High'];
+const VERIFY = ['Not Tested', 'Pass', 'Fail', 'Not Applicable'];
+const SEVERITIES = ['Critical', 'High', 'Medium', 'Low'];
+const ISSUE_STATUS = ['Open', 'In Progress', 'Resolved', 'Closed'];
+const PROJECT_STATUS = ['Planning', 'Active', 'On Hold', 'Complete'];
+const EXEC_MODELS = ['Producer-led', 'Project Management-led'];
+const ROLES = ['Producer', 'Technical Director', 'Production Manager', 'Project Manager'];
+const PHASES = [
+    { id: 'P1', name: 'Win the Business', ms: ['OP Creation', 'OP Assignment', 'Response Team Alignment', 'Create Event Experience', 'Check Solution', 'Delivery/Pitch', 'Decision'] },
+    { id: 'P2', name: 'Plan the Work', ms: ['Event Management Assignment', 'Internal Event Plan', 'Customer Kick Off', 'Documentation/Workbook Complete', 'Labor Secured', 'Equipment Secured', 'Internal Alignment Approval', 'Customer Scope & Collateral Approval', 'Tie Down'] },
+    { id: 'P3', name: 'Work the Plan', ms: ['Load-In', 'Systems Verified', 'Show Ready', 'Monitor & Control', 'Strike/Load Out'] },
+    { id: 'P4', name: 'Recap, Review, Retain', ms: ['Final Client Deliverables Made', 'Internal Reporting & Debrief Complete', 'Financials Complete'] },
+];
+// [id, name, department, linked milestone]
+const TD_DELIVERABLES = [
+    ['TD-01', 'Technical Floor Plan', 'Production', 'P2-4'],
+    ['TD-02', 'Elevations', 'Scenic', 'P2-4'],
+    ['TD-03', 'Final Renders Received', 'Scenic', 'P2-4'],
+    ['TD-04', 'Media Technical Spec Sheet', 'Video', 'P2-4'],
+    ['TD-05', 'Video Design / Video Wiring Diagram', 'Video', 'P2-4'],
+    ['TD-06', 'Projection Lens / Blend Calculation', 'Projection', 'P2-4'],
+    ['TD-07', 'LED Design / Wiring Diagram', 'LED', 'P2-4'],
+    ['TD-08', 'Video Recording Specs', 'Video', 'P2-4'],
+    ['TD-09', 'Audio Design / Acoustic Design', 'Audio', 'P2-4'],
+    ['TD-10', 'Mic Preferences', 'Audio', 'P2-4'],
+    ['TD-11', 'Teleprompter', 'Video', 'P2-6'],
+    ['TD-12', 'Secure Translation / Captioning Service', 'Audio', 'P2-6'],
+    ['TD-13', 'Lighting Plot', 'Lighting', 'P2-4'],
+    ['TD-14', 'Power Calculations', 'Power', 'P2-4'],
+    ['TD-15', 'Rigging Plot', 'Rigging', 'P2-4'],
+    ['TD-16', 'Internal Event Plan', 'Production', 'P2-2'],
+    ['TD-17', 'Systems Verified', 'Production', 'P3-2'],
+];
+// Checklist: section -> [department, milestone, tasks]. A task may be "Name|TD-xx" (mirrors a deliverable)
+// or "Name>TD-xx" (separate action linked to a deliverable). Task wording is PROPOSED pending source workbook.
+const CHECKLIST = [
+    ['Event Details', 'Production', 'P2-2', ['Confirm event name, client and show number', 'Confirm event dates, load-in and strike windows', 'Confirm production team roster and roles']],
+    ['Venue Details', 'Production', 'P2-2', ['Obtain venue CAD and floor plans', 'Confirm venue rigging capacities and point plot', 'Confirm venue power service locations and capacities', 'Confirm dock, freight path and marshalling', 'Confirm venue exclusives and labor jurisdiction']],
+    ['Production Paperwork', 'Production', 'P2-4', ['Internal event plan|TD-16', 'Production schedule drafted', 'Crew list and contact sheet', 'Equipment pull sheets reviewed', 'Vendor certificates of insurance collected', 'Production book compiled']],
+    ['Master Show Drawings', 'Production', 'P2-4', ['Master show CAD', 'Technical floor plan|TD-01', 'Stage and screen elevations|TD-02', 'Final renders received|TD-03', 'Media technical spec sheet|TD-04', 'Video design and wiring diagram|TD-05', 'Projection lens and blend calculation|TD-06', 'LED design and wiring diagram|TD-07', 'Video recording specs|TD-08', 'Audio and acoustic design|TD-09', 'Lighting plot|TD-13', 'Power calculations|TD-14', 'Rigging plot|TD-15', 'Section views', 'Communications and network diagram', 'Scenic construction drawings']],
+    ['Drawing Distribution', 'Production', 'P2-4', ['Drawings distributed to venue>TD-01', 'Rigging plot distributed to rigging vendor>TD-15', 'Lighting plot distributed to lighting crew>TD-13', 'Audio drawings distributed to audio crew>TD-09', 'Video and LED drawings distributed>TD-07', 'Scenic drawings distributed to scenic shop>TD-02', 'Drawings distributed to client for approval>TD-01', 'Drawings distributed to labor provider', 'Drawings submitted to fire marshal / venue safety']],
+    ['Venue and Vendor Orders', 'Logistics', 'P2-6', ['Venue electrical order', 'Internet / bandwidth order', 'Rigging points order', 'Staging and risers order', 'Pipe and drape order', 'Technical tables and chairs', 'Forklift order', 'Scissor / boom lift rental', 'Overnight security for equipment', 'Cleaning and trash removal', 'Crew catering', 'Hardline phone order', 'Water and ice', 'Production signage', 'Trucking order', 'Freight and dock scheduling', 'Crew hotel block', 'Ground transportation', 'Generator order (if required)', 'Power distribution rental', 'Cable ramps and bridges', 'Floor protection']],
+    ['Rigging Orders', 'Rigging', 'P2-6', ['Motor and truss order', 'Rigging labor order', 'Rigging submittal for venue approval>TD-15']],
+    ['Audio Orders', 'Audio', 'P2-6', ['Loudspeaker system order', 'Consoles and processing order', 'Wireless mics and IEM order', 'Playback and recording order', 'Audio cable and power order']],
+    ['Show Communications', 'Communications', 'P2-6', ['Intercom system order', 'Two-way radio order']],
+    ['Video Orders', 'Video', 'P2-6', ['LED wall order>TD-07', 'LED processing order>TD-07', 'Projector order>TD-06', 'Screens and surfaces order', 'Switcher order>TD-05', 'Media server order', 'Playback order', 'Camera order', 'Camera support and lens order', 'Confidence monitor order', 'Teleprompter order>TD-11', 'Recording and streaming order>TD-08', 'Video distribution and fiber order', 'Graphics operator workstation order']],
+    ['Logistics and Labor', 'Labor', 'P2-5', ['Labor call submitted', 'Labor confirmations received', 'Crew heads assigned', 'Load-in schedule published', 'Truck pack confirmed', 'Truck arrival times confirmed', 'Dock schedule confirmed with venue', 'Strike plan published', 'Return logistics booked', 'Equipment return verified']],
+    ['Crew Logistics', 'Logistics', 'P2-5', ['Crew travel booked', 'Crew hotel rooms assigned', 'Per diems issued', 'Crew ground transport', 'Crew credentials and badges', 'Crew meals scheduled', 'Crew parking', 'Safety briefing and PPE']],
+    ['Scenic', 'Scenic', 'P3-2', ['Scenic design approved', 'Scenic build scheduled', 'Flame-retardant certificates', 'Scenic install plan', 'Scenic finishing and touch-up', 'Scenic strike plan']],
+    ['Lighting', 'Lighting', 'P3-2', ['Lighting plot approved>TD-13', 'Fixture list confirmed', 'Lighting control and network', 'Programming time scheduled', 'Focus complete', 'Cue review with producer']],
+    ['Audio', 'Audio', 'P3-2', ['System tuned', 'Wireless frequency coordination', 'Mic plan and presenter assignments>TD-10', 'Playback cues loaded', 'Recording feed tested', 'Audio check with presenters']],
+    ['Video', 'Video', 'P3-2', ['LED wall built and calibrated', 'Projection aligned and blended', 'Signal flow verified', 'Content loaded and checked', 'Cameras shaded', 'Record / stream test']],
+    ['SFX and Laser', 'SFX', 'P3-2', ['SFX design approved', 'SFX permits obtained', 'Fire marshal approval', 'Operator certifications on file', 'SFX safety briefing', 'SFX demonstration for client']],
+    ['Rigging', 'Rigging', 'P3-2', ['Rigging plot approved by venue>TD-15', 'Rigging inspection', 'Motors set to trim', 'Load verification recorded', 'Rigging sign-off recorded']],
+];
+const EXPECTED_COUNTS = { 'Event Details': 3, 'Venue Details': 5, 'Production Paperwork': 6, 'Master Show Drawings': 16, 'Drawing Distribution': 9, 'Venue and Vendor Orders': 22, 'Rigging Orders': 3, 'Audio Orders': 5, 'Show Communications': 2, 'Video Orders': 14, 'Logistics and Labor': 10, 'Crew Logistics': 8, 'Scenic': 6, 'Lighting': 6, 'Audio': 6, 'Video': 6, 'SFX and Laser': 6, 'Rigging': 5 };
+// Source-defined RACI counts (spec section 11). Only the 17 TD-Responsible rows are known from the spec.
+const RACI_EXPECTED = { R: 17, C: 16, I: 1, A: 0, total: 34 };
+// TD PLAN — data model, persistence, project factory and calculations (no DOM here)
+const APP_VERSION = '1.0.0';
+const SCHEMA_VERSION = 1;
+const uid = (p = '') => p + (crypto && crypto.randomUUID ? crypto.randomUUID() : Date.now().toString(36) + Math.random().toString(36).slice(2));
+const nowISO = () => new Date().toISOString();
+const clone = (o) => JSON.parse(JSON.stringify(o));
+// ---------- dates (event time zone) ----------
+function todayIn(tz) {
+    try {
+        return new Intl.DateTimeFormat('en-CA', { timeZone: tz || undefined, year: 'numeric', month: '2-digit', day: '2-digit' }).format(new Date());
+    }
+    catch {
+        const d = new Date();
+        return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
+    }
+}
+function dayNum(s) { const [y, m, d] = s.slice(0, 10).split('-').map(Number); return Date.UTC(y, m - 1, d) / 864e5; }
+function daysBetween(from, to) { if (!from || !to)
+    return null; return Math.round(dayNum(to) - dayNum(from)); }
+function addDays(s, n) { const t = new Date((dayNum(s) + n) * 864e5); return t.toISOString().slice(0, 10); }
+function fmtDate(s) { if (!s)
+    return '—'; const [y, m, d] = s.slice(0, 10).split('-'); const mo = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'][+m - 1]; return `${mo} ${+d}, ${y}` + (s.length > 10 ? ' ' + s.slice(11, 16) : ''); }
+// ---------- factories ----------
+function newMilestones() {
+    const out = [];
+    PHASES.forEach((ph, pi) => ph.ms.forEach((name, i) => out.push({
+        id: `${ph.id}-${i + 1}`, phase: ph.id, seq: i + 1, name, definition: '', defOrigin: 'pending',
+        techStatus: 'Not Started', approval: null, owner: '', due: '', deps: [], notes: '', history: [],
+    })));
+    return out;
+}
+function newDeliverables() {
+    return TD_DELIVERABLES.map(([id, name, dept, ms]) => ({
+        id, name, definition: '', defOrigin: 'pending', dept, spaceId: null, applicable: true, naReason: '',
+        assignee: '', accountable: '', priority: 'Normal', due: '', status: 'Not Started', revision: '', docLocation: '',
+        deps: [], milestoneId: ms, approver: '', distribution: '', notes: '', events: [], history: [],
+    }));
+}
+function newTasks() {
+    const out = [];
+    let n = 0;
+    CHECKLIST.forEach(([section, dept, ms, list]) => list.forEach((raw, i) => {
+        n++;
+        let name = raw, mirror = null, link = null;
+        if (raw.includes('|'))
+            [name, mirror] = raw.split('|');
+        else if (raw.includes('>'))
+            [name, link] = raw.split('>');
+        out.push({
+            id: uid('t_'), ref: 'CL-' + String(n).padStart(3, '0'), sourceRow: null, origin: 'proposed', section, order: n,
+            name, status: 'Not Started', assignee: '', due: '', priority: 'Normal', critical: false, dept, spaceId: null,
+            milestoneId: ms, deliverableId: mirror || link, mirror: !!mirror, notes: '', file: '', deps: [], naReason: '', history: [],
+        });
+    }));
+    return out;
+}
+function newRaci() {
+    return TD_DELIVERABLES.map(([id, name]) => ({ id: 'RACI-' + id.slice(3), item: name, deliverableId: id, producer: '', td: 'R', prodM: '', pm: '', definition: '', origin: 'source-partial' }));
+}
+const DEPT_SET = (on) => Object.fromEntries(DEPARTMENTS.map(d => [d, on.includes(d)]));
+function newSpace(name, type, depts) {
+    return { id: uid('s_'), name, type, depts: DEPT_SET(depts), readiness: Object.fromEntries(DEPARTMENTS.map(d => [d, 'Not Tested'])), lead: '', notes: '' };
+}
+function blankProject(name = 'New Production') {
+    return {
+        id: uid('p_'), app: 'TD-PLAN', schemaVersion: SCHEMA_VERSION, templateVersion: TEMPLATE_VERSION,
+        name, client: '', showNumber: '', venue: '', cityState: '', timeZone: Intl.DateTimeFormat().resolvedOptions().timeZone || 'America/Los_Angeles',
+        td: '', producer: '', prodManager: '', projectManager: '', businessType: '', opportunity: '', executionModel: 'Producer-led',
+        surveyStart: '', surveyEnd: '', loadIn: '', rehearsal: '', showStart: '', showEnd: '', strike: '',
+        status: 'Planning', archived: false, repo: '', notes: '', reportRev: 'A', createdAt: nowISO(), updatedAt: nowISO(),
+        spaces: [], tasks: newTasks(), deliverables: newDeliverables(), milestones: newMilestones(), raci: newRaci(),
+        issues: [], activity: [], customSections: [], demo: false,
+    };
+}
+// ---------- project duplication (clean template) ----------
+function duplicateProject(src) {
+    const p = clone(src);
+    const map = {};
+    p.id = uid('p_');
+    p.name = src.name + ' (copy)';
+    p.createdAt = p.updatedAt = nowISO();
+    p.archived = false;
+    p.status = 'Planning';
+    p.demo = false;
+    ['surveyStart', 'surveyEnd', 'loadIn', 'rehearsal', 'showStart', 'showEnd', 'strike', 'td', 'producer', 'prodManager', 'projectManager'].forEach(k => p[k] = '');
+    p.spaces.forEach((s) => { const n = uid('s_'); map[s.id] = n; s.id = n; s.lead = ''; DEPARTMENTS.forEach(d => s.readiness[d] = 'Not Tested'); });
+    p.tasks.forEach((t) => { const n = uid('t_'); map[t.id] = n; t.id = n; });
+    p.tasks.forEach((t) => {
+        t.spaceId = t.spaceId ? map[t.spaceId] || null : null;
+        t.deps = t.deps.map((d) => map[d]).filter(Boolean);
+        if (t.status !== 'Not Applicable')
+            t.status = 'Not Started';
+        t.assignee = '';
+        t.due = '';
+        t.history = [];
+        t.file = '';
+    });
+    p.deliverables.forEach((d) => { d.spaceId = d.spaceId ? map[d.spaceId] || null : null; if (d.status !== 'Not Applicable')
+        d.status = 'Not Started'; d.assignee = ''; d.due = ''; d.events = []; d.history = []; d.revision = ''; d.approver = ''; });
+    p.milestones.forEach((m) => { m.techStatus = 'Not Started'; m.approval = null; m.owner = ''; m.due = ''; m.history = []; });
+    p.issues = [];
+    p.activity = [{ id: uid('a_'), at: nowISO(), text: `Duplicated from "${src.name}" as a clean template` }];
+    return p;
+}
+// ---------- status helpers ----------
+const isDone = (s) => s === 'Complete';
+const isNA = (s) => s === 'Not Applicable';
+function taskStatus(p, t) {
+    if (t.mirror && t.deliverableId) {
+        const d = p.deliverables.find((x) => x.id === t.deliverableId);
+        if (d)
+            return d.applicable ? d.status : 'Not Applicable';
+    }
+    return t.status;
+}
+function delivStatus(d) { return d.applicable ? d.status : 'Not Applicable'; }
+function milestoneStatus(m) { if (m.approval)
+    return 'Complete'; return m.techStatus === 'Complete' ? 'Awaiting Approval' : m.techStatus; }
+function overdue(due, status, today) { return !!due && !isDone(status) && !isNA(status) && due.slice(0, 10) < today; }
+function spaceReady(s) {
+    const on = DEPARTMENTS.filter(d => s.depts[d]);
+    if (!on.length)
+        return null;
+    if (on.some(d => s.readiness[d] === 'Fail'))
+        return false;
+    return on.every(d => s.readiness[d] === 'Pass' || s.readiness[d] === 'Not Applicable');
+}
+function pct(done, total) { return total ? Math.round(done / total * 100) : null; }
+function currentPhase(p) {
+    for (const ph of PHASES) {
+        const ms = p.milestones.filter((m) => m.phase === ph.id && !isNA(milestoneStatus(m)));
+        if (ms.some((m) => !isDone(milestoneStatus(m))))
+            return ph.name;
+    }
+    return 'Closed';
+}
+// ---------- dashboard metrics (always live) ----------
+function metrics(p) {
+    const today = todayIn(p.timeZone);
+    const tasks = p.tasks.map((t) => ({ t, s: taskStatus(p, t) })).filter((x) => !x.t.mirror); // mirrored rows count once, via deliverable
+    const appT = tasks.filter((x) => !isNA(x.s));
+    const dels = p.deliverables.map((d) => ({ d, s: delivStatus(d) }));
+    const appD = dels.filter((x) => !isNA(x.s));
+    const ms = p.milestones.map((m) => ({ m, s: milestoneStatus(m) }));
+    const rec = [];
+    tasks.forEach((x) => rec.push({ kind: 'task', id: x.t.id, name: x.t.name, status: x.s, due: x.t.due, critical: x.t.critical, dept: x.t.dept }));
+    dels.forEach((x) => rec.push({ kind: 'deliverable', id: x.d.id, name: `${x.d.id} ${x.d.name}`, status: x.s, due: x.d.due, critical: x.d.priority === 'High', dept: x.d.dept }));
+    ms.forEach((x) => rec.push({ kind: 'milestone', id: x.m.id, name: x.m.name, status: x.s, due: x.m.due, critical: false, dept: '' }));
+    const over = rec.filter(r => overdue(r.due, r.status, today));
+    const upcoming = rec.filter(r => r.due && !isDone(r.status) && !isNA(r.status) && r.due.slice(0, 10) >= today && r.due.slice(0, 10) <= addDays(today, 14)).sort((a, b) => a.due.localeCompare(b.due));
+    const awaiting = rec.filter(r => r.status === 'Awaiting Approval');
+    const blockedMs = ms.filter((x) => x.s === 'Blocked').map((x) => rec.find(r => r.kind === 'milestone' && r.id === x.m.id));
+    const critIssues = p.issues.filter((i) => i.severity === 'Critical' && (i.status === 'Open' || i.status === 'In Progress'));
+    const spaces = p.spaces.map((s) => ({ s, r: spaceReady(s) }));
+    const phases = PHASES.map(ph => { const list = ms.filter((x) => x.m.phase === ph.id && !isNA(x.s)); return { id: ph.id, name: ph.name, done: list.filter((x) => isDone(x.s)).length, total: list.length }; });
+    return {
+        today,
+        daysToLoadIn: daysBetween(today, p.loadIn), daysToShow: daysBetween(today, p.showStart),
+        delDone: appD.filter((x) => isDone(x.s)).length, delApplicable: appD.length,
+        delRemaining: appD.filter((x) => !isDone(x.s)),
+        clDone: appT.filter((x) => isDone(x.s)).length, clApplicable: appT.length,
+        over, upcoming, awaiting, blockedMs, critIssues,
+        spacesReady: spaces.filter((x) => x.r === true).map((x) => x.s), spacesNotReady: spaces.filter((x) => x.r !== true).map((x) => x.s),
+        phases,
+    };
+}
+// ---------- dependencies ----------
+function wouldCycle(p, taskId, depId) {
+    const byId = Object.fromEntries(p.tasks.map((t) => [t.id, t]));
+    const stack = [depId], seen = new Set();
+    while (stack.length) {
+        const c = stack.pop();
+        if (c === taskId)
+            return true;
+        if (seen.has(c))
+            continue;
+        seen.add(c);
+        (byId[c]?.deps || []).forEach((d) => stack.push(d));
+    }
+    return false;
+}
+function openPrereqs(p, t) { return t.deps.map((d) => p.tasks.find((x) => x.id === d)).filter((x) => x && !isDone(taskStatus(p, x)) && !isNA(taskStatus(p, x))); }
+// ---------- import validation ----------
+function validateProject(p) {
+    const e = [];
+    if (!p || typeof p !== 'object')
+        return ['File is not a JSON object.'];
+    if (p.app !== 'TD-PLAN')
+        e.push('Missing app identifier "TD-PLAN" — this is not a TD Production Planner export.');
+    if (typeof p.schemaVersion !== 'number')
+        e.push('Missing schemaVersion.');
+    else if (p.schemaVersion > SCHEMA_VERSION)
+        e.push(`Schema version ${p.schemaVersion} is newer than this app supports (${SCHEMA_VERSION}).`);
+    if (!p.id || typeof p.id !== 'string')
+        e.push('Missing project id.');
+    if (!p.name || typeof p.name !== 'string')
+        e.push('Missing event name.');
+    ['spaces', 'tasks', 'deliverables', 'milestones', 'raci', 'issues', 'activity'].forEach(k => { if (!Array.isArray(p[k]))
+        e.push(`"${k}" must be a list.`); });
+    if (e.length)
+        return e;
+    const spaces = new Set(p.spaces.map((s) => s.id)), tasks = new Set(p.tasks.map((t) => t.id)), dels = new Set(p.deliverables.map((d) => d.id)), ms = new Set(p.milestones.map((m) => m.id));
+    p.tasks.forEach((t) => {
+        if (!t.id || !t.name)
+            e.push(`Task without id or name (${t.ref || '?'}).`);
+        if (t.spaceId && !spaces.has(t.spaceId))
+            e.push(`Task ${t.ref || t.id} references a missing show space.`);
+        if (t.deliverableId && !dels.has(t.deliverableId))
+            e.push(`Task ${t.ref || t.id} references missing deliverable ${t.deliverableId}.`);
+        if (t.milestoneId && !ms.has(t.milestoneId))
+            e.push(`Task ${t.ref || t.id} references missing milestone ${t.milestoneId}.`);
+        (t.deps || []).forEach((d) => { if (!tasks.has(d))
+            e.push(`Task ${t.ref || t.id} depends on a missing task.`); });
+        if (!STATUSES.includes(t.status))
+            e.push(`Task ${t.ref || t.id} has unknown status "${t.status}".`);
+    });
+    p.deliverables.forEach((d) => { if (d.spaceId && !spaces.has(d.spaceId))
+        e.push(`Deliverable ${d.id} references a missing show space.`); });
+    return e.slice(0, 12);
+}
+function migrate(p) { if (!p.schemaVersion)
+    p.schemaVersion = 1; /* future: step migrations by version */ /* future: step migrations by version */ return p; }
+// remap all IDs so an imported copy never collides with an existing project
+function reidentify(p) {
+    const map = {};
+    const c = clone(p);
+    c.id = uid('p_');
+    c.spaces.forEach((s) => { map[s.id] = uid('s_'); s.id = map[s.id]; });
+    c.tasks.forEach((t) => { map[t.id] = uid('t_'); t.id = map[t.id]; });
+    c.tasks.forEach((t) => { if (t.spaceId)
+        t.spaceId = map[t.spaceId]; t.deps = t.deps.map((d) => map[d]); });
+    c.deliverables.forEach((d) => { if (d.spaceId)
+        d.spaceId = map[d.spaceId]; });
+    c.issues.forEach((i) => { if (i.spaceId)
+        i.spaceId = map[i.spaceId]; if (i.relatedTask)
+        i.relatedTask = map[i.relatedTask] || null; i.id = uid('i_'); });
+    return c;
+}
+// ---------- persistence: IndexedDB, then localStorage, else memory ----------
+const Store = {
+    mode: 'memory', db: null,
+    async open() {
+        try {
+            const db = await new Promise((res, rej) => { const r = indexedDB.open('td-plan', 1); r.onupgradeneeded = () => r.result.createObjectStore('kv'); r.onsuccess = () => res(r.result); r.onerror = () => rej(r.error); setTimeout(() => rej('timeout'), 2500); });
+            this.db = db;
+            this.mode = 'indexeddb';
+            return await new Promise((res) => { const g = db.transaction('kv').objectStore('kv').get('state'); g.onsuccess = () => res(g.result || null); g.onerror = () => res(null); });
+        }
+        catch { /* fall through */ }
+        try {
+            localStorage.setItem('td-plan-probe', '1');
+            localStorage.removeItem('td-plan-probe');
+            this.mode = 'localstorage';
+            const s = localStorage.getItem('td-plan-state');
+            return s ? JSON.parse(s) : null;
+        }
+        catch {
+            this.mode = 'memory';
+            return null;
+        }
+    },
+    save(state) {
+        try {
+            if (this.mode === 'indexeddb' && this.db)
+                this.db.transaction('kv', 'readwrite').objectStore('kv').put(clone(state), 'state');
+            else if (this.mode === 'localstorage')
+                localStorage.setItem('td-plan-state', JSON.stringify(state));
+        }
+        catch {
+            this.mode = 'memory';
+        }
+    },
+};
+// Fictional demonstration project — SUMMIT 2027. Dates are set relative to the day it is created,
+// so the demo always shows an event in its load-in window. All names and companies are fictional.
+function demoProject() {
+    const p = blankProject('SUMMIT 2027');
+    const T = todayIn('America/Los_Angeles');
+    const D = (n, t = '') => addDays(T, n) + (t ? 'T' + t : '');
+    Object.assign(p, {
+        demo: true, client: 'Meridian Labs (fictional)', showNumber: '27-0415', venue: 'Harborview Convention Center (fictional)', cityState: 'San Diego, CA',
+        timeZone: 'America/Los_Angeles', td: 'Jordan Reyes', producer: 'Dana Whitfield', prodManager: 'Sam Okafor', projectManager: 'Priya Nandakumar',
+        executionModel: 'Producer-led', surveyStart: D(-62), surveyEnd: D(-61), loadIn: D(-1, '06:00'), rehearsal: D(1, '13:00'), showStart: D(2), showEnd: D(3), strike: D(3, '17:00'),
+        status: 'Active', repo: 'https://example.com/summit-2027-files', notes: 'Demonstration project with fictional data. Safe to edit or delete.',
+    });
+    const A = ['Audio', 'Video', 'LED', 'Projection', 'Lighting', 'Staging', 'Rigging', 'Power', 'Communications', 'Network/IT', 'Labor', 'Logistics'];
+    const gs = newSpace('Grand Ballroom — General Session', 'General Session', ['Audio', 'Video', 'LED', 'Lighting', 'Scenic', 'Staging', 'Rigging', 'Power', 'Communications', 'Network/IT', 'Labor']);
+    const bA = newSpace('Breakout A — Pacific 1', 'Breakout Room', ['Audio', 'Video', 'Projection', 'Lighting', 'Power']);
+    const bB = newSpace('Breakout B — Pacific 2', 'Breakout Room', ['Audio', 'Video', 'Projection', 'Lighting', 'Power']);
+    const bC = newSpace('Breakout C — Pacific 3', 'Breakout Room', ['Audio', 'Video', 'Projection', 'Power']);
+    const po = newSpace('Production Office', 'Production Office', ['Network/IT', 'Power', 'Communications']);
+    const sr = newSpace('Speaker Ready Room', 'Speaker Ready Room', ['Video', 'Network/IT', 'Power']);
+    const vv = newSpace('Video Village', 'Video Village', ['Video', 'Audio', 'Communications', 'Network/IT', 'Power']);
+    p.spaces = [gs, bA, bB, bC, po, sr, vv];
+    // readiness: Breakout C and Speaker Ready complete; GS in progress with a failure; others partially tested
+    const set = (s, v) => Object.assign(s.readiness, v);
+    set(bC, { Audio: 'Pass', Video: 'Pass', Projection: 'Pass', Power: 'Pass' });
+    set(sr, { Video: 'Pass', 'Network/IT': 'Pass', Power: 'Pass' });
+    set(gs, { Audio: 'Pass', Video: 'Pass', LED: 'Fail', Lighting: 'Not Tested', Rigging: 'Not Tested', Power: 'Pass', Communications: 'Pass' });
+    set(bA, { Audio: 'Pass', Video: 'Pass', Projection: 'Pass', Lighting: 'Not Tested', Power: 'Pass' });
+    set(bB, { Audio: 'Pass', Projection: 'Fail', Power: 'Pass' });
+    set(po, { 'Network/IT': 'Pass', Power: 'Pass' });
+    // milestones: P1 and most of P2 approved; Tie Down blocked; load-in in progress
+    const appr = (by, n) => ({ by, at: D(n) });
+    p.milestones.forEach((m) => {
+        if (m.phase === 'P1') {
+            m.techStatus = 'Complete';
+            m.approval = appr('Dana Whitfield', -120);
+        }
+        if (m.phase === 'P2' && m.seq <= 6) {
+            m.techStatus = 'Complete';
+            m.approval = appr(m.seq === 2 ? 'Sam Okafor' : 'Dana Whitfield', -40 + m.seq * 3);
+        }
+    });
+    const M = (id) => p.milestones.find((m) => m.id === id);
+    Object.assign(M('P2-7'), { techStatus: 'Complete', due: D(-7) });
+    Object.assign(M('P2-8'), { techStatus: 'Awaiting Approval', due: D(-5), notes: 'Client collateral sign-off pending on GS LED content dimensions.' });
+    Object.assign(M('P2-9'), { techStatus: 'Blocked', due: D(-3), notes: 'Tie Down cannot close until rigging approval is received from the venue.' });
+    Object.assign(M('P3-1'), { techStatus: 'In Progress', due: D(0) });
+    Object.assign(M('P3-2'), { techStatus: 'In Progress', due: D(1) });
+    Object.assign(M('P3-3'), { due: D(2) });
+    // deliverables
+    const dl = (id) => p.deliverables.find((d) => d.id === id);
+    const ev = (d, list) => list.forEach(([type, n, rev, by]) => d.events.push({ id: uid('e_'), type, at: D(n), rev, by, note: '' }));
+    p.deliverables.forEach((d, i) => { d.assignee = 'Jordan Reyes'; d.accountable = 'Producer'; d.due = D(-30 + i); d.docLocation = `/SUMMIT27/Drawings/${d.id}`; });
+    ['TD-01', 'TD-02', 'TD-03', 'TD-04', 'TD-05', 'TD-06', 'TD-08', 'TD-09', 'TD-10', 'TD-11', 'TD-13', 'TD-14', 'TD-16'].forEach((id, i) => {
+        const d = dl(id);
+        d.status = 'Complete';
+        d.revision = 'B';
+        d.approver = 'Dana Whitfield';
+        d.distribution = 'Venue, client, department heads';
+        ev(d, [['Drafted', -45 + i, 'A', 'Jordan Reyes'], ['Submitted', -40 + i, 'A', 'Jordan Reyes'], ['Revised', -36 + i, 'B', 'Jordan Reyes'], ['Submitted', -35 + i, 'B', 'Jordan Reyes'], ['Approved', -33 + i, 'B', 'Dana Whitfield'], ['Distributed', -32 + i, 'B', 'Jordan Reyes']]);
+    });
+    const led = dl('TD-07');
+    Object.assign(led, { status: 'Awaiting Approval', revision: 'C', priority: 'High', due: D(-4), spaceId: gs.id, notes: 'Rev C adds redundant fiber loop for the center wall. Awaiting producer approval.' });
+    ev(led, [['Drafted', -20, 'A', 'Jordan Reyes'], ['Submitted', -18, 'A', 'Jordan Reyes'], ['Approved', -15, 'A', 'Dana Whitfield'], ['Revised', -6, 'B', 'Jordan Reyes'], ['Revised', -3, 'C', 'Jordan Reyes'], ['Submitted', -3, 'C', 'Jordan Reyes']]);
+    const rig = dl('TD-15');
+    Object.assign(rig, { status: 'Awaiting Response', revision: 'B', priority: 'High', due: D(-8), spaceId: gs.id, notes: 'Venue structural engineer reviewing upstage motor points.' });
+    ev(rig, [['Drafted', -25, 'A', 'Jordan Reyes'], ['Submitted', -21, 'A', 'Jordan Reyes'], ['Revised', -10, 'B', 'Jordan Reyes'], ['Submitted', -9, 'B', 'Jordan Reyes']]);
+    const cap = dl('TD-12');
+    Object.assign(cap, { applicable: false, status: 'Not Applicable', naReason: 'Client confirmed no translation or captioning in scope (fictional).' });
+    const sv = dl('TD-17');
+    Object.assign(sv, { status: 'In Progress', due: D(1), spaceId: null });
+    // tasks
+    const tByName = (n) => p.tasks.find((t) => t.name === n);
+    p.tasks.forEach((t) => {
+        if (['P2-2', 'P2-4', 'P2-5', 'P2-6'].includes(t.milestoneId)) {
+            t.status = 'Complete';
+            t.due = D(-20);
+            t.assignee = t.dept === 'Logistics' || t.dept === 'Labor' ? 'Sam Okafor' : 'Jordan Reyes';
+            t.history.push({ at: D(-21), to: 'Complete', by: t.assignee });
+        }
+        else {
+            t.due = D(1);
+        }
+    });
+    const upd = (n, o) => Object.assign(tByName(n), o);
+    upd('Venue electrical order', { status: 'Awaiting Response', critical: true, due: D(-6), assignee: 'Sam Okafor', notes: 'Second 400A service for GS upstage not yet confirmed by venue electrician.' });
+    upd('Rigging submittal for venue approval', { status: 'Awaiting Approval', critical: true, due: D(-8), assignee: 'Jordan Reyes' });
+    upd('Rigging plot approved by venue', { status: 'Blocked', critical: true, due: D(0), assignee: 'Jordan Reyes', spaceId: gs.id });
+    upd('Video and LED drawings distributed', { status: 'Not Started', due: D(-2), spaceId: gs.id });
+    upd('Generator order (if required)', { status: 'Not Applicable', naReason: 'House power sufficient (fictional).' });
+    upd('LED wall built and calibrated', { status: 'In Progress', critical: true, spaceId: gs.id, assignee: 'Jordan Reyes' });
+    ['SFX design approved', 'SFX permits obtained', 'Fire marshal approval', 'Operator certifications on file', 'SFX safety briefing', 'SFX demonstration for client'].forEach(n => upd(n, { status: 'Not Applicable', naReason: 'No SFX in scope (fictional).' }));
+    upd('Return logistics booked', { status: 'In Progress', due: D(2) });
+    upd('Equipment return verified', { status: 'Not Started', due: D(6) });
+    upd('Strike plan published', { status: 'In Progress', due: D(1) });
+    const rp = tByName('Rigging plot approved by venue'), rs = tByName('Rigging submittal for venue approval');
+    rp.deps = [rs.id];
+    // issues
+    p.issues = [
+        { id: uid('i_'), num: 1, date: D(-9), dept: 'Rigging', spaceId: gs.id, desc: 'Upstage motor points exceed venue beam allowance on two picks.', severity: 'Critical', owner: 'Jordan Reyes', action: 'Revise bridle layout; resubmit to venue engineer.', due: D(0), related: 'TD-15', resolution: '', status: 'In Progress' },
+        { id: uid('i_'), num: 2, date: D(-6), dept: 'Power', spaceId: gs.id, desc: 'Second 400A service for GS upstage not confirmed.', severity: 'Critical', owner: 'Sam Okafor', action: 'Escalate with venue electrical; confirm tie-in time.', due: D(0), related: 'Venue electrical order', resolution: '', status: 'Open' },
+        { id: uid('i_'), num: 3, date: D(-1), dept: 'LED', spaceId: gs.id, desc: 'Center LED wall: two tiles failing color calibration.', severity: 'High', owner: 'Jordan Reyes', action: 'Swap tiles from spares, recalibrate.', due: D(0), related: 'TD-07', resolution: '', status: 'Open' },
+        { id: uid('i_'), num: 4, date: D(0), dept: 'Projection', spaceId: bB.id, desc: 'Breakout B projector blend drift after warm-up.', severity: 'Medium', owner: 'Jordan Reyes', action: 'Re-run blend after 30-minute warm-up.', due: D(1), related: '', resolution: '', status: 'Open' },
+        { id: uid('i_'), num: 5, date: D(-14), dept: 'Logistics', spaceId: null, desc: 'Dock time conflict with exhibit hall freight.', severity: 'Medium', owner: 'Sam Okafor', action: 'Moved to 05:00 dock window.', due: D(-10), related: '', resolution: 'Venue confirmed 05:00 window.', status: 'Closed' },
+    ];
+    p.activity = [{ id: uid('a_'), at: nowISO(), text: 'Demonstration project created (fictional data)' }];
+    return p;
+}
+// TD PLAN — application state, shell, shared UI helpers, dialogs and record updates
+const S = { projects: [], activeId: null, lists: { businessTypes: [], opportunity: [] }, prefs: {} };
+const UI = { view: 'dashboard', f: {}, sel: new Set(), space: 'all', nav: false, projQ: '', projShow: 'active', raci: 'all', report: 'exec', reportTheme: 'print' };
+const $ = (sel, el = document) => el.querySelector(sel);
+const esc = (v) => String(v ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
+const P = () => S.projects.find((p) => p.id === S.activeId) || null;
+const opts = (list, val, blank = '') => (blank !== '' ? `<option value="">${esc(blank)}</option>` : '') + list.map(v => `<option${v === val ? ' selected' : ''}>${esc(v)}</option>`).join('');
+const optsKV = (list, val, blank = '') => (blank !== '' ? `<option value="">${esc(blank)}</option>` : '') + list.map(([k, v]) => `<option value="${esc(k)}"${k === val ? ' selected' : ''}>${esc(v)}</option>`).join('');
+const stCls = (s) => ({ 'Complete': 'ok', 'Pass': 'ok', 'Not Applicable': 'na', 'Blocked': 'bad', 'Fail': 'bad', 'Awaiting Approval': 'warn', 'Awaiting Response': 'warn', 'In Progress': 'prog', 'Critical': 'bad', 'High': 'warn', 'Open': 'warn', 'Closed': 'ok', 'Resolved': 'ok' }[s] || 'neu');
+const chip = (s, extra = '') => `<span class="chip ${stCls(s)}">${esc(s)}${extra}</span>`;
+const spaceName = (p, id) => id ? (p.spaces.find((s) => s.id === id)?.name || '(removed space)') : 'Event-wide';
+const msName = (p, id) => { const m = p.milestones.find((x) => x.id === id); return m ? `${m.id} ${m.name}` : '—'; };
+const pctTxt = (d, t) => t ? `${Math.round(d / t * 100)}%` : 'Not Applicable';
+const bar = (d, t) => `<div class="bar" role="progressbar" aria-valuenow="${t ? Math.round(d / t * 100) : 0}"><i style="width:${t ? d / t * 100 : 0}%"></i></div>`;
+let saveTimer = null;
+function save() { const p = P(); if (p)
+    p.updatedAt = nowISO(); clearTimeout(saveTimer); saveTimer = setTimeout(() => Store.save({ projects: S.projects, activeId: S.activeId, lists: S.lists, prefs: S.prefs }), 250); }
+function log(text) { const p = P(); if (p) {
+    p.activity.unshift({ id: uid('a_'), at: nowISO(), text });
+    if (p.activity.length > 400)
+        p.activity.length = 400;
+} }
+function toast(msg) { const t = $('#toast'); t.textContent = msg; t.classList.add('on'); clearTimeout(t._h); t._h = setTimeout(() => t.classList.remove('on'), 2600); }
+// ---------- dialogs (alert/confirm/prompt are blocked in the artifact frame) ----------
+function dialog(title, body, ok = 'OK', danger = false, wide = false) {
+    return new Promise(res => {
+        const m = $('#modal');
+        m.innerHTML = `<div class="dlg${wide ? ' wide' : ''}" role="dialog" aria-modal="true" aria-labelledby="dlgT"><form id="dlgF"><h2 id="dlgT">${esc(title)}</h2><div class="dlgB">${body}</div><p class="err" id="dlgE"></p>
+      <div class="row end"><button type="button" class="btn ghost" data-x>Cancel</button>${ok ? `<button class="btn ${danger ? 'danger' : 'gold'}" id="dlgOk">${esc(ok)}</button>` : ''}</div></form></div>`;
+        m.classList.add('on');
+        const f = $('#dlgF');
+        const close = (v) => { m.classList.remove('on'); m.innerHTML = ''; res(v); };
+        f.querySelector('[data-x]').addEventListener('click', () => close(null));
+        m.onclick = (e) => { if (e.target === m)
+            close(null); };
+        f.onkeydown = (e) => { if (e.key === 'Escape')
+            close(null); };
+        f.onsubmit = (e) => {
+            e.preventDefault();
+            const out = {};
+            f.querySelectorAll('[name]').forEach(el => { var _a; if (el.type === 'checkbox') {
+                if (el.dataset.multi) {
+                    (out[_a = el.name] || (out[_a] = []));
+                    if (el.checked)
+                        out[el.name].push(el.value);
+                }
+                else
+                    out[el.name] = el.checked;
+            }
+            else if (el.multiple)
+                out[el.name] = Array.from(el.selectedOptions).map((o) => o.value);
+            else
+                out[el.name] = el.value; });
+            const req = Array.from(f.querySelectorAll('[required]')).find(el => !el.value.trim());
+            if (req) {
+                $('#dlgE').textContent = 'Please fill in: ' + (req.dataset.label || req.name);
+                req.focus();
+                return;
+            }
+            close(out);
+        };
+        setTimeout(() => f.querySelector('input,select,textarea,button#dlgOk')?.focus(), 30);
+    });
+}
+const confirmDlg = (title, msg, ok = 'Confirm', danger = false) => dialog(title, `<p>${msg}</p>`, ok, danger).then(r => !!r);
+const reasonDlg = async (title, msg) => { const r = await dialog(title, `<p>${msg}</p><label>Reason<textarea name="reason" required data-label="Reason" rows="3"></textarea></label>`, 'Record'); return r ? r.reason.trim() : null; };
+// ---------- status changes (one code path for every view) ----------
+async function changeStatus(kind, rec, to) {
+    const p = P();
+    if (kind === 't' && rec.mirror && rec.deliverableId) {
+        const d = p.deliverables.find((x) => x.id === rec.deliverableId);
+        if (d)
+            return changeStatus('d', d, to);
+    }
+    const from = kind === 'd' ? delivStatus(rec) : rec.status;
+    if (from === to)
+        return true;
+    let note = '';
+    if (to === 'Not Applicable') {
+        const r = await reasonDlg('Mark Not Applicable', `“${esc(rec.name)}” will be excluded from applicable completion totals.`);
+        if (r === null) {
+            render();
+            return false;
+        }
+        rec.naReason = r;
+        note = r;
+    }
+    if (to === 'Complete' && kind === 't') {
+        const open = openPrereqs(p, rec);
+        if (open.length) {
+            const list = open.map((x) => `<li>${esc(x.ref)} ${esc(x.name)} — ${esc(taskStatus(p, x))}</li>`).join('');
+            if (rec.critical) {
+                const r = await reasonDlg('Critical override', `This critical task has incomplete prerequisites:<ul>${list}</ul>Record a reason to override.`);
+                if (r === null) {
+                    render();
+                    return false;
+                }
+                note = 'Override: ' + r;
+            }
+            else if (!(await confirmDlg('Prerequisites incomplete', `These prerequisites are not complete:<ul>${list}</ul>Mark complete anyway?`, 'Mark complete'))) {
+                render();
+                return false;
+            }
+        }
+    }
+    if (kind === 'd') {
+        rec.applicable = to !== 'Not Applicable';
+    }
+    rec.status = to;
+    if (to !== 'Not Applicable' && kind === 't')
+        rec.naReason = '';
+    rec.history.push({ at: nowISO(), from, to, by: 'Local user', note });
+    log(`${kind === 'd' ? rec.id : rec.ref} ${rec.name}: ${from} → ${to}${note ? ' (' + note + ')' : ''}`);
+    save();
+    render();
+    return true;
+}
+// generic field binding: data-b="kind:id:key"
+function findRec(kind, id) {
+    const p = P();
+    if (!p)
+        return null;
+    return { p: () => p, t: () => p.tasks.find((x) => x.id === id), d: () => p.deliverables.find((x) => x.id === id), m: () => p.milestones.find((x) => x.id === id), s: () => p.spaces.find((x) => x.id === id), i: () => p.issues.find((x) => x.id === id), r: () => p.raci.find((x) => x.id === id) }[kind]?.();
+}
+const RERENDER_KEYS = new Set(['name', 'due', 'critical', 'priority', 'techStatus', 'executionModel', 'loadIn', 'showStart', 'timeZone', 'type', 'spaceId', 'severity', 'status', 'archived', 'applicable']);
+function bindField(el) {
+    const [kind, id, key] = (el.dataset.b || '').split(':');
+    const rec = findRec(kind, id);
+    if (!rec)
+        return;
+    const val = el.type === 'checkbox' ? el.checked : el.value;
+    if (key === 'status' && (kind === 't' || kind === 'd')) {
+        changeStatus(kind, rec, val);
+        return;
+    }
+    if (key === 'name' && kind === 'p' && !String(val).trim()) {
+        toast('Event name is required.');
+        el.value = rec.name;
+        return;
+    }
+    if (kind === 's' && key.startsWith('dept.'))
+        rec.depts[key.slice(5)] = val;
+    else if (kind === 's' && key.startsWith('ready.'))
+        rec.readiness[key.slice(6)] = val;
+    else
+        rec[key] = val;
+    if (kind === 'm' && key === 'techStatus') {
+        rec.history.push({ at: nowISO(), to: val, by: 'Local user' });
+        log(`Milestone ${rec.id} ${rec.name}: technical status ${val}`);
+    }
+    save();
+    if (RERENDER_KEYS.has(key) || key.startsWith('ready.') || key.startsWith('dept.'))
+        render();
+    else
+        renderHeader();
+}
+// ---------- shell ----------
+const NAV = [
+    ['projects', 'Projects', ''], ['dashboard', 'Dashboard', ''], ['setup', 'Event Setup', ''], ['spaces', 'Show Spaces', ''], ['workflow', 'Production Workflow', ''],
+    ['deliverables', 'TD Deliverables', ''], ['checklist', 'Master Checklist', ''], ['raci', 'RACI', ''], ['documents', 'Drawings & Documents', '1.1'], ['schedule', 'Schedule', '1.1'],
+    ['contacts', 'Contacts', '1.1'], ['resources', 'Labor & Equipment', '1.1'], ['verify', 'Systems & Show Ready', '1.2'], ['issues', 'Issues & Decisions', ''], ['reports', 'Reports & Closeout', ''],
+    ['integrations', 'TD Applications', '2.0'], ['prefs', 'Settings', ''],
+];
+function renderNav() {
+    const v = UI.view.startsWith('td-') ? 'deliverables' : UI.view;
+    $('#nav').innerHTML = `<div class="brand"><b>TD PLAN</b><span>Production Planner v${APP_VERSION}</span></div><nav aria-label="Main">` +
+        NAV.map(([k, l, r]) => `<a href="#${k}" class="${v === k ? 'on' : ''}"${v === k ? ' aria-current="page"' : ''}>${esc(l)}${r ? `<small class="tag">R${r}</small>` : ''}</a>`).join('') +
+        `</nav><p class="store">${Store.mode === 'memory' ? '<b class="warnTxt">Not saved</b> — browser storage unavailable here. Export your projects to keep them.' : 'Saved in this browser only (' + (Store.mode === 'indexeddb' ? 'IndexedDB' : 'localStorage') + '). Not a shared database.'}</p>`;
+}
+function renderHeader() {
+    const p = P();
+    const h = $('#hdr');
+    const sel = `<select id="projSel" aria-label="Active project">${S.projects.filter((x) => !x.archived || x.id === S.activeId).map((x) => `<option value="${esc(x.id)}"${x.id === S.activeId ? ' selected' : ''}>${esc(x.name)}${x.archived ? ' (archived)' : ''}</option>`).join('')}${S.projects.length ? '' : '<option>No projects</option>'}</select>`;
+    if (!p) {
+        h.innerHTML = `<button class="navT" data-act="nav" aria-label="Menu">☰</button><div class="ev"><h1 class="evName">No project selected</h1><div class="meta">Create or open a project to begin</div></div><div class="hdrR">${sel}</div>`;
+        return;
+    }
+    const m = metrics(p);
+    const d = m.daysToLoadIn;
+    const dTxt = d === null ? 'Load-in not set' : d > 0 ? `${d} day${d === 1 ? '' : 's'} to load-in` : d === 0 ? 'Load-in today' : `Load-in +${-d} day${d === -1 ? '' : 's'}`;
+    h.innerHTML = `<button class="navT" data-act="nav" aria-label="Menu">☰</button>
+    <div class="ev"><h1 class="evName">${esc(p.name)}${p.demo ? ' <span class="demo">Demo · fictional</span>' : ''}</h1>
+    <div class="meta"><span>Show # <b>${esc(p.showNumber || '—')}</b></span><span>${esc(p.venue || 'Venue not set')}</span>
+    <label class="sp">Space <select id="spaceSel" aria-label="Selected show space"><option value="all">All spaces</option><option value="event"${UI.space === 'event' ? ' selected' : ''}>Event-wide only</option>${p.spaces.map((s) => `<option value="${esc(s.id)}"${UI.space === s.id ? ' selected' : ''}>${esc(s.name)}</option>`).join('')}</select></label>
+    <span>Phase <b>${esc(currentPhase(p))}</b></span><span class="${d !== null && d <= 3 ? 'gold' : ''}"><b>${esc(dTxt)}</b></span></div></div>
+    <div class="hdrR"><span class="app">TD PLAN</span>${sel}</div>`;
+}
+function render() {
+    const a = document.activeElement;
+    const fid = a?.id;
+    const pos = (a && 'selectionStart' in a) ? a.selectionStart : null;
+    if (UI.space !== 'all' && UI.space !== 'event' && !P()?.spaces.some((s) => s.id === UI.space))
+        UI.space = 'all';
+    renderNav();
+    renderHeader();
+    const v = UI.view;
+    const p = P();
+    const views = { projects: viewProjects, dashboard: viewDashboard, setup: viewSetup, spaces: viewSpaces, workflow: viewWorkflow, deliverables: viewDeliverables, checklist: viewChecklist, raci: viewRaci, issues: viewIssues, reports: viewReports, prefs: viewPrefs };
+    let html;
+    if (v.startsWith('td-'))
+        html = p ? viewDeliverable(v.toUpperCase()) : noProject();
+    else if (views[v])
+        html = (p || v === 'projects' || v === 'prefs') ? views[v]() : noProject();
+    else
+        html = viewPlanned(v);
+    $('#main').innerHTML = html;
+    document.body.classList.toggle('navOpen', UI.nav);
+    document.title = (p ? p.name + ' · ' : '') + 'TD Production Planner';
+    if (fid) {
+        const el = document.getElementById(fid);
+        if (el) {
+            el.focus();
+            try {
+                if (pos !== null)
+                    el.setSelectionRange(pos, pos);
+            }
+            catch { }
+        }
+    }
+    if (v === 'reports')
+        afterReport();
+}
+const noProject = () => `<section class="panel empty"><h2>No project selected</h2><p>Open a project from the Projects page, or create one.</p><div class="row"><button class="btn gold" data-act="newBlank">New blank project</button><button class="btn" data-act="newDemo">Load SUMMIT 2027 demo</button><a class="btn ghost" href="#projects">Projects</a></div></section>`;
+const pageHead = (title, sub, actions = '') => `<div class="ph"><div><h2>${esc(title)}</h2>${sub ? `<p class="sub">${sub}</p>` : ''}</div><div class="row">${actions}</div></div>`;
+// ---------- projects ----------
+function viewProjects() {
+    const q = UI.projQ.toLowerCase();
+    const list = S.projects.filter((p) => (UI.projShow === 'all' || (UI.projShow === 'archived') === !!p.archived) && (!q || [p.name, p.client, p.venue, p.showNumber, p.cityState].join(' ').toLowerCase().includes(q)));
+    return pageHead('Projects', 'All active and archived events. Each project is fully independent.', `<button class="btn gold" data-act="newBlank">New blank project</button><button class="btn" data-act="newDemo">New demo project</button><button class="btn" data-act="import">Import project</button>`) +
+        `<div class="panel"><div class="tools"><input id="projQ" type="search" placeholder="Search name, client, venue, show #" value="${esc(UI.projQ)}" aria-label="Search projects"><select id="projShow" aria-label="Show">${optsKV([['active', 'Active'], ['archived', 'Archived'], ['all', 'All']], UI.projShow)}</select><span class="muted">${list.length} project${list.length === 1 ? '' : 's'}</span></div>
+    <table class="stack"><thead><tr><th>Event</th><th>Show #</th><th>Venue</th><th>Load-in</th><th>Status</th><th>Checklist</th><th></th></tr></thead><tbody>` +
+        (list.map((p) => {
+            const m = metrics(p);
+            return `<tr class="${p.id === S.activeId ? 'cur' : ''}"><td><a href="#dashboard" data-act="open" data-id="${esc(p.id)}" class="strong">${esc(p.name)}</a>${p.demo ? ' <span class="chip neu">demo</span>' : ''}<div class="muted small">${esc(p.client)}</div></td><td>${esc(p.showNumber || '—')}</td><td>${esc(p.venue || '—')}</td><td class="nw">${fmtDate(p.loadIn)}</td><td>${chip(p.archived ? 'Archived' : p.status)}</td><td class="nw">${pctTxt(m.clDone, m.clApplicable)}</td>
+      <td class="acts"><button class="btn sm" data-act="open" data-id="${esc(p.id)}">Open</button><button class="btn sm ghost" data-act="dupProj" data-id="${esc(p.id)}">Duplicate</button><button class="btn sm ghost" data-act="exportProj" data-id="${esc(p.id)}">Export</button>${p.archived ? `<button class="btn sm ghost" data-act="restore" data-id="${esc(p.id)}">Restore</button>` : `<button class="btn sm ghost" data-act="archive" data-id="${esc(p.id)}">Archive</button>`}<button class="btn sm danger ghost" data-act="delProj" data-id="${esc(p.id)}">Delete</button></td></tr>`;
+        }).join('') || `<tr><td colspan="7" class="muted">No projects match.</td></tr>`) +
+        `</tbody></table></div>`;
+}
+// ---------- dashboard ----------
+function viewDashboard() {
+    const p = P();
+    const m = metrics(p);
+    const tile = (k, label, val, sub = '', cls = '') => `<button class="kpi ${cls}" data-act="drill" data-k="${k}"><span class="kl">${esc(label)}</span><span class="kv">${esc(val)}</span><span class="ks">${esc(sub)}</span></button>`;
+    const dd = (n, what) => n === null ? `${what} not set` : n >= 0 ? `${n}` : `+${-n}`;
+    const att = [];
+    m.critIssues.forEach((i) => att.push({ lvl: 0, k: 'issue', id: i.id, t: `Issue #${i.num} — ${i.desc}`, s: 'Critical', d: i.due }));
+    m.blockedMs.forEach((r) => att.push({ lvl: 1, k: 'milestone', id: r.id, t: `Milestone ${r.id} ${r.name}`, s: 'Blocked', d: r.due }));
+    m.over.filter((r) => r.critical).forEach((r) => att.push({ lvl: 2, k: r.kind, id: r.id, t: r.name, s: 'Overdue · critical', d: r.due }));
+    p.tasks.filter((t) => !t.mirror && taskStatus(p, t) === 'Blocked').forEach((t) => att.push({ lvl: 2, k: 'task', id: t.id, t: t.name, s: 'Blocked', d: t.due }));
+    m.over.filter((r) => !r.critical).forEach((r) => att.push({ lvl: 3, k: r.kind, id: r.id, t: r.name, s: 'Overdue', d: r.due }));
+    m.awaiting.forEach((r) => att.push({ lvl: 4, k: r.kind, id: r.id, t: r.name, s: 'Awaiting approval', d: r.due }));
+    const seen = new Set();
+    const attU = att.sort((a, b) => a.lvl - b.lvl).filter(a => { const k = a.k + a.id; if (seen.has(k))
+        return false; seen.add(k); return true; });
+    return pageHead('Dashboard', `Live status calculated from project records · today in event time zone: ${fmtDate(m.today)}`) +
+        `<div class="kpis">${tile('loadin', 'Days until load-in', dd(m.daysToLoadIn, 'Load-in'), m.daysToLoadIn !== null && m.daysToLoadIn < 0 ? 'Load-in under way' : fmtDate(p.loadIn))}
+    ${tile('show', 'Days until first show', dd(m.daysToShow, 'Show'), fmtDate(p.showStart))}
+    ${tile('delDone', 'TD deliverables complete', m.delApplicable ? `${m.delDone} / ${m.delApplicable}` : 'Not Applicable', pctTxt(m.delDone, m.delApplicable))}
+    ${tile('delRem', 'TD deliverables remaining', String(m.delRemaining.length), 'applicable only')}
+    ${tile('checklist', 'Checklist completion', pctTxt(m.clDone, m.clApplicable), `${m.clDone} of ${m.clApplicable} applicable`)}
+    ${tile('over', 'Overdue items', String(m.over.length), 'tasks, deliverables, milestones', m.over.length ? 'bad' : '')}
+    ${tile('crit', 'Critical open issues', String(m.critIssues.length), '', m.critIssues.length ? 'bad' : '')}
+    ${tile('await', 'Awaiting approval', String(m.awaiting.length), '', m.awaiting.length ? 'warn' : '')}
+    ${tile('upcoming', 'Upcoming deadlines', String(m.upcoming.length), 'next 14 days')}
+    ${tile('blocked', 'Blocked milestones', String(m.blockedMs.length), '', m.blockedMs.length ? 'bad' : '')}
+    ${tile('ready', 'Show spaces ready', p.spaces.length ? `${m.spacesReady.length} / ${p.spaces.length}` : 'Not Applicable', '', '')}
+    ${tile('notready', 'Show spaces not ready', String(m.spacesNotReady.length), '', m.spacesNotReady.length ? 'warn' : '')}</div>
+    <div class="grid2"><section class="panel"><h3>Needs Attention <span class="muted">(${attU.length})</span></h3>${attU.length ? `<ul class="att">${attU.slice(0, 14).map(a => `<li class="lv${a.lvl}"><button class="lnk" data-act="goRec" data-k="${a.k}" data-id="${esc(a.id)}">${esc(a.t)}</button><span><span class="chip ${a.lvl <= 3 ? 'bad' : 'warn'}">${esc(a.s)}</span></span><span class="nw muted">${fmtDate(a.d)}</span></li>`).join('')}</ul>${attU.length > 14 ? `<p class="muted small">${attU.length - 14} more — use the tiles above to see full lists.</p>` : ''}` : '<p class="muted">Nothing needs attention.</p>'}</section>
+    <section class="panel"><h3>Production phases</h3>${m.phases.map(ph => `<div class="phase"><div class="row sb"><span>${esc(ph.name)}</span><span class="muted">${ph.total ? `${ph.done} / ${ph.total} milestones` : 'Not Applicable'}</span></div>${bar(ph.done, ph.total)}</div>`).join('')}
+    <h3 class="mt">Upcoming deadlines</h3>${m.upcoming.length ? `<ul class="att">${m.upcoming.slice(0, 8).map((r) => `<li><button class="lnk" data-act="goRec" data-k="${r.kind}" data-id="${esc(r.id)}">${esc(r.name)}</button><span class="muted">${esc(r.kind)}</span><span class="nw">${fmtDate(r.due)}</span></li>`).join('')}</ul>` : '<p class="muted">No deadlines in the next 14 days.</p>'}</section></div>
+    <section class="panel"><h3>Show space readiness</h3>${readinessMatrix(p, false)}</section>`;
+}
+function drillList(k) {
+    const p = P();
+    const m = metrics(p);
+    const T = (pred) => p.tasks.filter((t) => !t.mirror && pred(taskStatus(p, t), t)).map((t) => ({ kind: 'task', id: t.id, name: t.name, status: taskStatus(p, t), due: t.due }));
+    const Dl = (pred) => p.deliverables.filter((d) => pred(delivStatus(d))).map((d) => ({ kind: 'deliverable', id: d.id, name: `${d.id} ${d.name}`, status: delivStatus(d), due: d.due }));
+    const Ms = (list) => list.map((x) => ({ kind: 'milestone', id: x.id, name: `${x.id} ${x.name}`, status: milestoneStatus(x), due: x.due }));
+    switch (k) {
+        case 'loadin':
+        case 'show': return ['Key dates', Ms(p.milestones.filter((x) => x.phase === 'P3'))];
+        case 'delDone': return ['Completed TD deliverables', Dl(s => isDone(s))];
+        case 'delRem': return ['Remaining applicable TD deliverables', Dl(s => !isDone(s) && !isNA(s))];
+        case 'checklist': return ['Open applicable checklist tasks', T(s => !isDone(s) && !isNA(s))];
+        case 'over': return ['Overdue items', m.over];
+        case 'crit': return ['Critical open issues', m.critIssues.map((i) => ({ kind: 'issue', id: i.id, name: `#${i.num} ${i.desc}`, status: i.status, due: i.due }))];
+        case 'await': return ['Awaiting approval', m.awaiting];
+        case 'upcoming': return ['Upcoming deadlines (14 days)', m.upcoming];
+        case 'blocked': return ['Blocked milestones', m.blockedMs];
+        case 'ready': return ['Show spaces ready', m.spacesReady.map((s) => ({ kind: 'space', id: s.id, name: s.name, status: 'Pass', due: '' }))];
+        case 'notready': return ['Show spaces not ready', m.spacesNotReady.map((s) => ({ kind: 'space', id: s.id, name: s.name, status: spaceReady(s) === false ? 'Fail' : 'Not Tested', due: '' }))];
+    }
+    return ['Records', []];
+}
+function goRec(kind, id) {
+    const m = $('#modal');
+    m.classList.remove('on');
+    m.innerHTML = '';
+    if (kind === 'task') {
+        UI.view = 'checklist';
+        location.hash = 'checklist';
+        render();
+        editTask(id);
+    }
+    else if (kind === 'deliverable')
+        location.hash = id.toLowerCase();
+    else if (kind === 'milestone') {
+        UI.hlMs = id;
+        location.hash = 'workflow';
+        render();
+    }
+    else if (kind === 'issue') {
+        location.hash = 'issues';
+        setTimeout(() => editIssue(id), 50);
+    }
+    else if (kind === 'space')
+        location.hash = 'spaces';
+}
+// TD PLAN — page views
+const fld = (label, inner, cls = '') => `<label class="f ${cls}"><span>${esc(label)}</span>${inner}</label>`;
+const inp = (b, v, type = 'text', extra = '') => `<input type="${type}" data-b="${b}" value="${esc(v)}" ${extra}>`;
+const sel = (b, list, v, blank = '') => `<select data-b="${b}">${opts(list, v, blank)}</select>`;
+const spaceOpts = (p, v) => optsKV([['', 'Event-wide'], ...p.spaces.map((s) => [s.id, s.name])], v || '');
+const inSpace = (rec) => UI.space === 'all' || (UI.space === 'event' ? !rec.spaceId : rec.spaceId === UI.space);
+// ---------- event setup ----------
+function viewSetup() {
+    const p = P();
+    const b = (k) => `p::${k}`;
+    const lst = (l, v) => l.length ? l : (v ? [v] : []);
+    return pageHead('Event Setup', 'Project information and scope. Entered once; used by every screen and report.') +
+        `<div class="panel form"><h3>Event</h3><div class="fg">
+    ${fld('Event name (required)', inp(b('name'), p.name, 'text', 'required'))}${fld('Client', inp(b('client'), p.client))}${fld('Show number', inp(b('showNumber'), p.showNumber))}
+    ${fld('Venue', inp(b('venue'), p.venue))}${fld('City and state', inp(b('cityState'), p.cityState))}${fld('Event time zone (required)', inp(b('timeZone'), p.timeZone, 'text', 'list="tzs"'))}
+    ${fld('Project status', sel(b('status'), PROJECT_STATUS, p.status))}${fld('File repository (link)', inp(b('repo'), p.repo, 'url', 'placeholder="https://"'))}</div>
+    <datalist id="tzs">${['America/Los_Angeles', 'America/Denver', 'America/Phoenix', 'America/Chicago', 'America/New_York', 'America/Toronto', 'Pacific/Honolulu', 'Europe/London', 'Europe/Paris', 'Asia/Singapore', 'Asia/Tokyo', 'Australia/Sydney'].map(t => `<option value="${t}">`).join('')}</datalist>
+    <h3>Production team</h3><div class="fg">${fld('Technical Director', inp(b('td'), p.td))}${fld('Producer', inp(b('producer'), p.producer))}${fld('Production Manager', inp(b('prodManager'), p.prodManager))}${fld('Project Manager', inp(b('projectManager'), p.projectManager))}</div>
+    <h3>Engagement</h3><div class="fg">
+    ${fld('Business type', `<select data-b="${b('businessType')}">${opts(lst(S.lists.businessTypes, p.businessType), p.businessType, 'Not set')}</select>`)}
+    ${fld('Opportunity assessment', `<select data-b="${b('opportunity')}">${opts(lst(S.lists.opportunity, p.opportunity), p.opportunity, 'Not set')}</select>`)}
+    ${fld('Execution model', sel(b('executionModel'), EXEC_MODELS, p.executionModel))}</div>
+    ${!S.lists.businessTypes.length ? '<p class="note">Business type and opportunity assessment categories come from the Production Process Guide, which has not been imported yet. Add them under Settings → Selection lists.</p>' : ''}
+    <h3>Dates <span class="muted small">(${esc(p.timeZone)})</span></h3><div class="fg">
+    ${fld('Site survey start', inp(b('surveyStart'), p.surveyStart, 'date'))}${fld('Site survey end', inp(b('surveyEnd'), p.surveyEnd, 'date'))}${fld('Load-in', inp(b('loadIn'), p.loadIn, 'datetime-local'))}
+    ${fld('Rehearsals', inp(b('rehearsal'), p.rehearsal, 'datetime-local'))}${fld('First show date', inp(b('showStart'), p.showStart, 'date'))}${fld('Last show date', inp(b('showEnd'), p.showEnd, 'date'))}${fld('Strike', inp(b('strike'), p.strike, 'datetime-local'))}</div>
+    <h3>Notes</h3><textarea data-b="${b('notes')}" rows="4" aria-label="Project notes">${esc(p.notes)}</textarea></div>`;
+}
+// ---------- show spaces ----------
+function readinessMatrix(p, edit) {
+    if (!p.spaces.length)
+        return `<p class="muted">No show spaces yet. ${edit ? '' : '<a href="#spaces">Add a show space</a>.'}</p>`;
+    const cols = DEPARTMENTS.filter(d => p.spaces.some((s) => s.depts[d]));
+    return `<div class="scroll"><table class="mx"><thead><tr><th>Space</th>${cols.map(d => `<th>${esc(d)}</th>`).join('')}<th>Ready</th></tr></thead><tbody>${p.spaces.map((s) => {
+        const r = spaceReady(s);
+        return `<tr><th scope="row">${esc(s.name)}<div class="muted small">${esc(s.type)}</div></th>${cols.map(d => !s.depts[d] ? '<td class="off">—</td>' : edit ? `<td><select class="vr ${stCls(s.readiness[d])}" data-b="s:${s.id}:ready.${d}" aria-label="${esc(s.name)} ${esc(d)}">${opts(VERIFY, s.readiness[d])}</select></td>` : `<td>${chip(s.readiness[d])}</td>`).join('')}<td>${r === null ? chip('Not Applicable') : r ? chip('Complete', '') : chip(DEPARTMENTS.some(d => s.depts[d] && s.readiness[d] === 'Fail') ? 'Blocked' : 'In Progress')}</td></tr>`;
+    }).join('')}</tbody></table></div>
+    <p class="muted small">A space is ready only when every enabled department passes or is Not Applicable. Any failure blocks readiness. Detailed Systems Verified checks arrive in Release 1.2.</p>`;
+}
+function viewSpaces() {
+    const p = P();
+    return pageHead('Show Spaces', 'General sessions, breakouts and support spaces. Each space has its own departments and readiness.', `<button class="btn gold" data-act="addSpace">Add show space</button>`) +
+        `<div class="spaces">${p.spaces.map((s) => {
+            const tasks = p.tasks.filter((t) => t.spaceId === s.id);
+            return `<section class="panel sp">
+      <div class="row sb"><input class="h" data-b="s:${s.id}:name" value="${esc(s.name)}" aria-label="Space name"><div class="row"><button class="btn sm ghost" data-act="dupSpace" data-id="${s.id}">Duplicate</button><button class="btn sm danger ghost" data-act="delSpace" data-id="${s.id}">Delete</button></div></div>
+      <div class="fg">${fld('Type', sel(`s:${s.id}:type`, SPACE_TYPES, s.type))}${fld('Space lead', inp(`s:${s.id}:lead`, s.lead))}${fld('Notes', inp(`s:${s.id}:notes`, s.notes))}</div>
+      <div class="depts" role="group" aria-label="Departments in ${esc(s.name)}">${DEPARTMENTS.map(d => `<label class="tg${s.depts[d] ? ' on' : ''}"><input type="checkbox" data-b="s:${s.id}:dept.${d}"${s.depts[d] ? ' checked' : ''}>${esc(d)}</label>`).join('')}</div>
+      <p class="muted small">${tasks.length} space-specific task${tasks.length === 1 ? '' : 's'} · ${p.deliverables.filter((d) => d.spaceId === s.id).length} deliverable(s) assigned</p></section>`;
+        }).join('') || '<section class="panel empty"><p>No show spaces yet.</p></section>'}</div>
+    <section class="panel"><h3>Event-wide readiness matrix</h3>${readinessMatrix(p, true)}</section>`;
+}
+// ---------- production workflow ----------
+function viewWorkflow() {
+    const p = P();
+    return pageHead('Production Workflow', `Four phases, 24 milestones · Execution model: <b>${esc(p.executionModel)}</b>. Technical completion and production approval are tracked separately — a milestone completes only when approval is recorded.`) +
+        `<p class="note">Milestone definitions and the project-level RACI for each execution model come from the Production Process Guide (not yet imported). Fields are ready to receive them.</p>` +
+        PHASES.map(ph => {
+            const ms = p.milestones.filter((m) => m.phase === ph.id);
+            const done = ms.filter((m) => isDone(milestoneStatus(m))).length;
+            return `<section class="panel"><div class="row sb"><h3>${esc(ph.id.replace('P', 'Phase '))}: ${esc(ph.name)}</h3><span class="muted">${done} / ${ms.length}</span></div>${bar(done, ms.length)}
+      <table class="stack wf"><thead><tr><th>Milestone</th><th>Technical status</th><th>Production approval</th><th>Status</th><th>Owner</th><th>Due</th><th>Linked work</th></tr></thead><tbody>${ms.map((m) => {
+                const dls = p.deliverables.filter((d) => d.milestoneId === m.id);
+                const ts = p.tasks.filter((t) => t.milestoneId === m.id && !t.mirror);
+                const tDone = ts.filter((t) => isDone(taskStatus(p, t))).length, tApp = ts.filter((t) => !isNA(taskStatus(p, t))).length;
+                return `<tr id="ms-${m.id}" class="${UI.hlMs === m.id ? 'hl' : ''}"><td><b>${esc(m.id)}</b> ${esc(m.name)}${m.notes ? `<div class="muted small">${esc(m.notes)}</div>` : ''}</td>
+          <td><select data-b="m:${m.id}:techStatus" aria-label="Technical status">${opts(STATUSES, m.techStatus)}</select></td>
+          <td>${m.approval ? `<span class="small">${esc(m.approval.by)} · ${fmtDate(m.approval.at)}</span> <button class="btn sm ghost" data-act="revokeMs" data-id="${m.id}">Revoke</button>` : `<button class="btn sm" data-act="approveMs" data-id="${m.id}">Record approval</button>`}</td>
+          <td>${chip(milestoneStatus(m))}</td><td>${inp(`m:${m.id}:owner`, m.owner, 'text', 'aria-label="Owner" class="sm"')}</td><td>${inp(`m:${m.id}:due`, m.due, 'date', 'aria-label="Due"')}</td>
+          <td class="small">${dls.map((d) => `<a href="#${d.id.toLowerCase()}" class="chip ${stCls(delivStatus(d))}">${esc(d.id)}</a>`).join(' ')} ${ts.length ? `<a href="#checklist" data-act="msTasks" data-id="${m.id}">${tDone}/${tApp} tasks</a>` : ''}</td></tr>`;
+            }).join('')}</tbody></table></section>`;
+        }).join('');
+}
+// ---------- TD deliverables ----------
+function delivDates(d) {
+    const cur = d.events.filter((e) => e.rev === d.revision);
+    const last = (t, l = cur) => l.filter((e) => e.type === t).slice(-1)[0];
+    const appr = last('Approved', d.events);
+    return { submitted: last('Submitted')?.at || '', approved: last('Approved')?.at || '', distributed: last('Distributed')?.at || '', approvedRev: appr?.rev || '' };
+}
+function viewDeliverables() {
+    const p = P();
+    const q = (UI.f.dq || '').toLowerCase();
+    const list = p.deliverables.filter((d) => inSpace(d) && (!q || (d.id + ' ' + d.name + ' ' + d.dept).toLowerCase().includes(q)) && (!UI.f.dst || delivStatus(d) === UI.f.dst));
+    const m = metrics(p);
+    return pageHead('TD Deliverables', `The 17 direct Technical Director responsibilities (RACI: Responsible). ${m.delDone} of ${m.delApplicable} applicable complete.`) +
+        `<div class="panel"><div class="tools"><input id="dq" type="search" placeholder="Search deliverables" value="${esc(UI.f.dq || '')}" aria-label="Search deliverables"><select id="dst" aria-label="Status filter">${opts(STATUSES, UI.f.dst || '', 'All statuses')}</select>${UI.space !== 'all' ? `<span class="chip neu">Space filter: ${esc(UI.space === 'event' ? 'Event-wide' : spaceName(p, UI.space))}</span>` : ''}</div>
+    <table class="stack"><thead><tr><th>ID</th><th>Deliverable</th><th>Department</th><th>Space</th><th>Status</th><th>Rev</th><th>Assigned</th><th>Due</th></tr></thead><tbody>${list.map((d) => {
+            const s = delivStatus(d);
+            const dt = delivDates(d);
+            return `<tr><td class="nw"><a href="#${d.id.toLowerCase()}" class="strong">${esc(d.id)}</a></td><td><a href="#${d.id.toLowerCase()}">${esc(d.name)}</a>${dt.approvedRev && dt.approvedRev !== d.revision ? `<div class="small warnTxt">Rev ${esc(d.revision)} not yet approved (last approved: ${esc(dt.approvedRev)})</div>` : ''}</td><td>${esc(d.dept)}</td><td class="small">${esc(spaceName(p, d.spaceId))}</td><td>${chip(s)}${overdue(d.due, s, m.today) ? ' <span class="chip bad">Overdue</span>' : ''}</td><td>${esc(d.revision || '—')}</td><td>${esc(d.assignee || '—')}</td><td class="nw">${fmtDate(d.due)}</td></tr>`;
+        }).join('') || '<tr><td colspan="8" class="muted">No deliverables match.</td></tr>'}</tbody></table></div>`;
+}
+function viewDeliverable(id) {
+    const p = P();
+    const d = p.deliverables.find((x) => x.id === id);
+    if (!d)
+        return `<section class="panel empty"><p>Deliverable ${esc(id)} not found.</p></section>`;
+    const b = (k) => `d:${d.id}:${k}`;
+    const dt = delivDates(d);
+    const s = delivStatus(d);
+    const tasks = p.tasks.filter((t) => t.deliverableId === d.id);
+    const raci = p.raci.filter((r) => r.deliverableId === d.id);
+    const idx = p.deliverables.indexOf(d);
+    const prev = p.deliverables[idx - 1], next = p.deliverables[idx + 1];
+    return `<div class="ph"><div><p class="crumb"><a href="#deliverables">TD Deliverables</a> / ${esc(d.id)}</p><h2>${esc(d.id)} · ${esc(d.name)}</h2><p class="sub">${chip(s)} Current revision <b>${esc(d.revision || '—')}</b> · Last approved revision <b>${esc(dt.approvedRev || 'none')}</b>${dt.approvedRev && dt.approvedRev !== d.revision ? ' <span class="chip warn">Current revision not approved</span>' : ''}</p></div>
+    <div class="row">${prev ? `<a class="btn ghost sm" href="#${prev.id.toLowerCase()}">← ${esc(prev.id)}</a>` : ''}${next ? `<a class="btn ghost sm" href="#${next.id.toLowerCase()}">${esc(next.id)} →</a>` : ''}</div></div>
+    <div class="grid2"><section class="panel form"><h3>Details</h3>
+    <div class="def"><span class="muted small">Source definition (RACI workbook)</span><p>${d.definition ? esc(d.definition) : '<i class="muted">Pending import of the RACI workbook definitions.</i>'}</p></div>
+    <div class="fg">${fld('Status', sel(b('status'), STATUSES, s))}${fld('Applicable', `<select data-act-change="applic" data-id="${d.id}"><option value="1"${d.applicable ? ' selected' : ''}>Applicable</option><option value="0"${!d.applicable ? ' selected' : ''}>Not Applicable</option></select>`)}
+    ${fld('Department', sel(b('dept'), DEPARTMENTS, d.dept))}${fld('Event or show space', `<select data-b="${b('spaceId')}">${spaceOpts(p, d.spaceId)}</select>`)}
+    ${fld('Assigned person', inp(b('assignee'), d.assignee))}${fld('Accountable role', sel(b('accountable'), ROLES, d.accountable, 'Not set'))}
+    ${fld('Priority', sel(b('priority'), PRIORITIES, d.priority))}${fld('Due date', inp(b('due'), d.due, 'date'))}
+    ${fld('Approver', inp(b('approver'), d.approver))}${fld('Document location', inp(b('docLocation'), d.docLocation))}
+    ${fld('Distribution list', inp(b('distribution'), d.distribution), 'w2')}${fld('Related milestone', `<select data-b="${b('milestoneId')}">${optsKV(p.milestones.map((m) => [m.id, `${m.id} ${m.name}`]), d.milestoneId)}</select>`, 'w2')}</div>
+    ${!d.applicable ? `<p class="note">Not Applicable — ${esc(d.naReason)}</p>` : ''}
+    ${fld('Notes', `<textarea data-b="${b('notes')}" rows="3">${esc(d.notes)}</textarea>`, 'w2')}
+    <dl class="dates"><dt>Submission date</dt><dd>${fmtDate(dt.submitted)}</dd><dt>Approval date</dt><dd>${fmtDate(dt.approved)}</dd><dt>Distribution date</dt><dd>${fmtDate(dt.distributed)}</dd><dt>Completion date</dt><dd>${s === 'Complete' ? fmtDate(dt.approved || (d.history.slice(-1)[0]?.at || '')) : '—'}</dd></dl></section>
+    <section class="panel"><h3>Document workflow</h3><p class="muted small">Drafting, submission, approval and distribution are separate events. A new revision never inherits an earlier approval.</p>
+    <div class="row wrap">${['Drafted', 'Submitted', 'Approved', 'Distributed'].map(t => `<button class="btn sm" data-act="dEvent" data-id="${d.id}" data-k="${t}">Record ${t.toLowerCase()}</button>`).join('')}<button class="btn sm gold" data-act="dEvent" data-id="${d.id}" data-k="Revised">New revision</button></div>
+    <ol class="tl">${d.events.slice().reverse().map((e) => `<li><b>${esc(e.type)}</b> · Rev ${esc(e.rev)} <span class="muted">${fmtDate(e.at)} · ${esc(e.by)}</span>${e.note ? `<div class="small">${esc(e.note)}</div>` : ''}</li>`).join('') || '<li class="muted">No workflow events recorded.</li>'}</ol>
+    <h3 class="mt">Linked checklist tasks</h3>${tasks.length ? `<ul class="att">${tasks.map((t) => `<li><button class="lnk" data-act="goRec" data-k="task" data-id="${t.id}">${esc(t.ref)} ${esc(t.name)}</button>${t.mirror ? '<span class="muted small">same record</span>' : '<span class="muted small">separate action</span>'}${chip(taskStatus(p, t))}</li>`).join('')}</ul>` : '<p class="muted">None linked.</p>'}
+    <h3 class="mt">RACI</h3>${raci.map((r) => `<p class="small">Producer <b>${esc(r.producer || '—')}</b> · TD <b>${esc(r.td || '—')}</b> · ProdM <b>${esc(r.prodM || '—')}</b> · PM <b>${esc(r.pm || '—')}</b></p>`).join('') || '<p class="muted">No RACI row.</p>'}
+    <h3 class="mt">Status history</h3><ul class="hist">${d.history.slice().reverse().map((h) => `<li>${fmtDate(String(h.at).slice(0, 10))} · ${esc(h.from || '')} → ${esc(h.to)}${h.note ? ' — ' + esc(h.note) : ''}</li>`).join('') || '<li class="muted">No changes yet.</li>'}</ul></section></div>`;
+}
+async function deliverableEvent(id, type) {
+    const p = P();
+    const d = p.deliverables.find((x) => x.id === id);
+    const nextRev = (r) => !r ? 'A' : /^[A-Y]$/.test(r) ? String.fromCharCode(r.charCodeAt(0) + 1) : /^\d+$/.test(r) ? String(+r + 1) : r + '.1';
+    const rev = type === 'Revised' ? nextRev(d.revision) : (d.revision || 'A');
+    const r = await dialog(`${type === 'Revised' ? 'New revision' : 'Record ' + type.toLowerCase()} — ${d.id}`, `${fld('Revision', `<input name="rev" value="${esc(rev)}" required data-label="Revision">`)}${fld('Date', `<input type="date" name="at" value="${todayIn(p.timeZone)}" required data-label="Date">`)}${fld(type === 'Approved' ? 'Approved by' : 'By', `<input name="by" value="${esc(type === 'Approved' ? d.approver : d.assignee)}" required data-label="Name">`)}${type === 'Distributed' ? fld('Distributed to', `<input name="dist" value="${esc(d.distribution)}">`) : ''}${fld('Note', '<input name="note">')}`, 'Record');
+    if (!r)
+        return;
+    const from = delivStatus(d);
+    d.events.push({ id: uid('e_'), type, at: r.at, rev: r.rev, by: r.by, note: r.note || '' });
+    d.revision = r.rev;
+    d.applicable = true;
+    if (type === 'Drafted' && (d.status === 'Not Started' || d.status === 'Not Applicable'))
+        d.status = 'In Progress';
+    if (type === 'Submitted')
+        d.status = 'Awaiting Approval';
+    if (type === 'Approved') {
+        d.status = 'Complete';
+        d.approver = r.by;
+    }
+    if (type === 'Revised')
+        d.status = 'In Progress';
+    if (type === 'Distributed' && r.dist)
+        d.distribution = r.dist;
+    if (from !== d.status)
+        d.history.push({ at: nowISO(), from, to: d.status, by: r.by, note: `${type} Rev ${r.rev}` });
+    log(`${d.id} ${d.name}: ${type} Rev ${r.rev}`);
+    save();
+    render();
+}
+// ---------- master checklist ----------
+function checklistRows(p) {
+    const f = UI.f, q = (f.q || '').toLowerCase(), today = todayIn(p.timeZone);
+    return p.tasks.filter((t) => {
+        const s = taskStatus(p, t);
+        return inSpace(t) && (!q || (t.ref + ' ' + t.name + ' ' + t.notes + ' ' + t.assignee + ' ' + t.section).toLowerCase().includes(q)) && (!f.st || s === f.st) && (!f.dept || t.dept === f.dept) && (!f.sec || t.section === f.sec) && (!f.ms || t.milestoneId === f.ms)
+            && (!f.crit || t.critical) && (!f.over || overdue(t.due, s, today)) && (!f.hideNA || !isNA(s)) && (!f.hideDone || !isDone(s));
+    });
+}
+function viewChecklist() {
+    const p = P();
+    const f = UI.f;
+    const rows = checklistRows(p);
+    const today = todayIn(p.timeZone);
+    const m = metrics(p);
+    const sections = Array.from(new Set(p.tasks.map((t) => t.section)));
+    const g = f.group || 'section';
+    const key = (t) => g === 'section' ? t.section : g === 'dept' ? t.dept : g === 'ms' ? msName(p, t.milestoneId) : spaceName(p, t.spaceId);
+    const groups = {};
+    rows.forEach((t) => { var _a; return (groups[_a = key(t)] || (groups[_a] = [])).push(t); });
+    const nSel = Array.from(UI.sel).filter((id) => p.tasks.some((t) => t.id === id)).length;
+    return pageHead('Master Checklist', `${m.clDone} of ${m.clApplicable} applicable tasks complete (${pctTxt(m.clDone, m.clApplicable)}); rows that are the same record as a TD deliverable (⇄) count once, under TD Deliverables. Template ${esc(p.templateVersion)} — task wording is interim until the source checklist workbook is imported.`, `<button class="btn" data-act="addSection">Add category</button><button class="btn gold" data-act="addTask">Add task</button><button class="btn ghost" data-act="csvTasks">Copy CSV</button>`) +
+        `<div class="panel"><div class="tools wrap"><input id="clq" type="search" placeholder="Search tasks, notes, people" value="${esc(f.q || '')}" aria-label="Search tasks">
+    <select id="clgroup" aria-label="View by">${optsKV([['section', 'Category view'], ['dept', 'Department view'], ['ms', 'Milestone view'], ['space', 'Show space view']], g)}</select>
+    <select id="clst" aria-label="Status">${opts(STATUSES, f.st || '', 'All statuses')}</select><select id="cldept" aria-label="Department">${opts(DEPARTMENTS, f.dept || '', 'All departments')}</select>
+    <select id="clsec" aria-label="Category">${opts(sections, f.sec || '', 'All categories')}</select>
+    <label class="ck"><input type="checkbox" id="clcrit"${f.crit ? ' checked' : ''}>Critical</label><label class="ck"><input type="checkbox" id="clover"${f.over ? ' checked' : ''}>Overdue</label><label class="ck"><input type="checkbox" id="clna"${f.hideNA ? ' checked' : ''}>Hide N/A</label><label class="ck"><input type="checkbox" id="cldone"${f.hideDone ? ' checked' : ''}>Hide complete</label>
+    ${f.ms ? `<span class="chip neu">Milestone ${esc(f.ms)} <button class="x" data-act="clearMs" aria-label="Clear milestone filter">×</button></span>` : ''}${UI.space !== 'all' ? `<span class="chip neu">Space: ${esc(UI.space === 'event' ? 'Event-wide' : spaceName(p, UI.space))}</span>` : ''}<span class="muted">${rows.length} shown</span></div>
+    ${nSel ? `<div class="bulk"><b>${nSel} selected</b><button class="btn sm" data-act="bulk" data-k="assign">Assign</button><button class="btn sm" data-act="bulk" data-k="due">Set due date</button><button class="btn sm" data-act="bulk" data-k="space">Set space</button><button class="btn sm gold" data-act="bulk" data-k="complete">Mark complete</button><button class="btn sm" data-act="bulk" data-k="na">Mark N/A</button><button class="btn sm ghost" data-act="bulk" data-k="clear">Clear selection</button></div>` : ''}
+    <table class="stack cl"><thead><tr><th><input type="checkbox" data-act-change="selAll" aria-label="Select all shown"></th><th>Done</th><th>Task</th><th>Status</th><th>Assigned</th><th>Due</th><th>Priority</th><th></th></tr></thead>` +
+        Object.entries(groups).map(([gname, list]) => {
+            const app = list.filter(t => !isNA(taskStatus(p, t)));
+            const dn = app.filter(t => isDone(taskStatus(p, t))).length;
+            return `<tbody><tr class="grp"><th colspan="8"><span>${esc(gname)}</span><span class="muted small">${dn} / ${app.length}${g === 'section' && EXPECTED_COUNTS[gname] ? '' : ''}</span></th></tr>` + list.map(t => {
+                const s = taskStatus(p, t);
+                const od = overdue(t.due, s, today);
+                const dl = t.deliverableId ? p.deliverables.find((d) => d.id === t.deliverableId) : null;
+                return `<tr class="${isDone(s) ? 'done' : ''}${isNA(s) ? ' na' : ''}"><td><input type="checkbox" data-act-change="sel" data-id="${t.id}"${UI.sel.has(t.id) ? ' checked' : ''} aria-label="Select ${esc(t.name)}"></td>
+          <td><input type="checkbox" class="big" data-act-change="done" data-id="${t.id}"${isDone(s) ? ' checked' : ''}${isNA(s) ? ' disabled' : ''} aria-label="Complete ${esc(t.name)}"></td>
+          <td><button class="lnk tname" data-act="editTask" data-id="${t.id}">${esc(t.name)}</button><div class="small muted">${esc(t.ref)} · ${esc(t.dept)}${t.spaceId ? ' · ' + esc(spaceName(p, t.spaceId)) : ''}${t.origin === 'custom' ? ' · custom' : ''}</div>
+            <div class="tags">${t.critical ? '<span class="chip bad">Critical</span>' : ''}${od ? '<span class="chip bad">Overdue</span>' : ''}${dl ? `<a class="chip prog" href="#${dl.id.toLowerCase()}" title="${t.mirror ? 'Same record as the deliverable' : 'Linked deliverable'}">${t.mirror ? '⇄ ' : ''}${esc(dl.id)}</a>` : ''}${t.deps.length ? `<span class="chip ${openPrereqs(p, t).length ? 'warn' : 'neu'}">${t.deps.length} prereq</span>` : ''}${isNA(s) && t.naReason ? `<span class="small muted">N/A: ${esc(t.naReason)}</span>` : ''}</div></td>
+          <td><select class="st ${stCls(s)}" data-b="t:${t.id}:status" aria-label="Status">${opts(STATUSES, s)}</select></td><td>${inp(`t:${t.id}:assignee`, t.assignee, 'text', 'aria-label="Assigned person" placeholder="Unassigned"')}</td>
+          <td>${inp(`t:${t.id}:due`, t.due, 'date', 'aria-label="Due date"')}</td><td><select data-b="t:${t.id}:priority" aria-label="Priority">${opts(PRIORITIES, t.priority)}</select></td><td><button class="btn sm ghost" data-act="editTask" data-id="${t.id}">Edit</button></td></tr>`;
+            }).join('') + '</tbody>';
+        }).join('') +
+        (rows.length ? '' : '<tbody><tr><td colspan="8" class="muted">No tasks match these filters.</td></tr></tbody>') + `</table></div>`;
+}
+async function editTask(id) {
+    const p = P();
+    const isNew = !id;
+    const t = isNew ? { id: uid('t_'), ref: 'CU-' + String(p.tasks.filter((x) => x.origin === 'custom').length + 1).padStart(3, '0'), sourceRow: null, origin: 'custom', section: UI.f.sec || p.customSections[0] || 'Event Details', order: 9999, name: '', status: 'Not Started', assignee: '', due: '', priority: 'Normal', critical: false, dept: 'Production', spaceId: UI.space !== 'all' && UI.space !== 'event' ? UI.space : null, milestoneId: '', deliverableId: null, mirror: false, notes: '', file: '', deps: [], naReason: '', history: [] } : p.tasks.find((x) => x.id === id);
+    if (!t)
+        return;
+    const sections = Array.from(new Set([...p.tasks.map((x) => x.section), ...p.customSections]));
+    const others = p.tasks.filter((x) => x.id !== t.id);
+    const s = taskStatus(p, t);
+    const body = `<div class="fg">${fld('Task name', `<input name="name" value="${esc(t.name)}" required data-label="Task name">`, 'w2')}
+    ${fld('Category', `<select name="section">${opts(sections, t.section)}</select>`)}${fld('Department', `<select name="dept">${opts(DEPARTMENTS, t.dept)}</select>`)}
+    ${fld('Show space', `<select name="spaceId">${spaceOpts(p, t.spaceId)}</select>`)}${fld('Related milestone', `<select name="milestoneId">${optsKV(p.milestones.map((m) => [m.id, `${m.id} ${m.name}`]), t.milestoneId, 'None')}</select>`)}
+    ${fld('Related deliverable', `<select name="deliverableId"${t.mirror ? ' disabled' : ''}>${optsKV(p.deliverables.map((d) => [d.id, `${d.id} ${d.name}`]), t.deliverableId || '', 'None')}</select>`)}${fld('Status', `<select name="status">${opts(STATUSES, s)}</select>`)}
+    ${fld('Assigned person', `<input name="assignee" value="${esc(t.assignee)}">`)}${fld('Due date', `<input type="date" name="due" value="${esc(t.due)}">`)}
+    ${fld('Priority', `<select name="priority">${opts(PRIORITIES, t.priority)}</select>`)}<label class="ck f"><input type="checkbox" name="critical"${t.critical ? ' checked' : ''}>Critical item</label>
+    ${fld('Supporting file (link)', `<input name="file" value="${esc(t.file)}" placeholder="https://">`, 'w2')}${fld('Notes', `<textarea name="notes" rows="3">${esc(t.notes)}</textarea>`, 'w2')}</div>
+    ${t.mirror ? `<p class="note">This row is the same record as ${esc(t.deliverableId)} — its status is the deliverable's status.</p>` : ''}
+    <fieldset class="deps"><legend>Prerequisites</legend><input type="search" placeholder="Filter tasks" data-act-input="depFilter" aria-label="Filter prerequisites"><div class="depList">${others.map((o) => `<label class="ck" data-n="${esc((o.ref + ' ' + o.name).toLowerCase())}"><input type="checkbox" name="deps" data-multi="1" value="${o.id}"${t.deps.includes(o.id) ? ' checked' : ''}>${esc(o.ref)} ${esc(o.name)}</label>`).join('')}</div></fieldset>
+    ${!isNew ? `<details><summary>Completion history (${t.history.length})</summary><ul class="hist">${t.history.slice().reverse().map((h) => `<li>${fmtDate(String(h.at).slice(0, 10))} · ${esc(h.from || '')} → ${esc(h.to)} · ${esc(h.by || '')}${h.note ? ' — ' + esc(h.note) : ''}</li>`).join('') || '<li class="muted">None</li>'}</ul></details>
+    <p class="muted small">${esc(t.ref)} · origin: ${esc(t.origin)}${t.sourceRow ? ' · source row ' + esc(t.sourceRow) : ''}</p>` : ''}`;
+    const r = await dialog(isNew ? 'Add custom task' : `Edit ${t.ref}`, body, isNew ? 'Add task' : 'Save', false, true);
+    if (!r)
+        return;
+    const deps = r.deps || [];
+    for (const d of deps)
+        if (wouldCycle({ tasks: [...others, { ...t, deps }] }, t.id, d)) {
+            toast('Not saved: that prerequisite would create a circular dependency.');
+            return editTask(id);
+        }
+    Object.assign(t, { name: r.name.trim(), section: r.section, dept: r.dept, spaceId: r.spaceId || null, milestoneId: r.milestoneId, assignee: r.assignee, due: r.due, priority: r.priority, critical: !!r.critical, file: r.file, notes: r.notes, deps });
+    if (!t.mirror)
+        t.deliverableId = r.deliverableId || null;
+    if (isNew) {
+        p.tasks.push(t);
+        log(`Custom task added: ${t.ref} ${t.name}`);
+    }
+    save();
+    if (r.status !== s)
+        await changeStatus('t', t, r.status);
+    else
+        render();
+}
+async function bulk(k) {
+    const p = P();
+    const ids = Array.from(UI.sel).filter((id) => p.tasks.some((t) => t.id === id));
+    const list = ids.map(id => p.tasks.find((t) => t.id === id));
+    if (k === 'clear') {
+        UI.sel.clear();
+        return render();
+    }
+    if (k === 'assign') {
+        const r = await dialog(`Assign ${list.length} tasks`, fld('Assigned person', '<input name="v" required data-label="Name">'), 'Assign');
+        if (!r)
+            return;
+        list.forEach(t => t.assignee = r.v);
+        log(`Bulk assigned ${list.length} tasks to ${r.v}`);
+    }
+    if (k === 'due') {
+        const r = await dialog(`Set due date on ${list.length} tasks`, fld('Due date', '<input type="date" name="v" required data-label="Date">'), 'Apply');
+        if (!r)
+            return;
+        list.forEach(t => t.due = r.v);
+        log(`Bulk due date ${r.v} on ${list.length} tasks`);
+    }
+    if (k === 'space') {
+        const r = await dialog(`Set show space on ${list.length} tasks`, fld('Show space', `<select name="v">${spaceOpts(p, '')}</select>`), 'Apply');
+        if (!r)
+            return;
+        list.forEach(t => t.spaceId = r.v || null);
+    }
+    if (k === 'complete') {
+        const blocked = list.filter(t => openPrereqs(p, t).length && t.critical);
+        if (!(await confirmDlg('Bulk complete', `Mark ${list.length} task(s) complete?${blocked.length ? ` ${blocked.length} critical task(s) with incomplete prerequisites will be skipped.` : ''}`, 'Mark complete')))
+            return;
+        list.filter(t => !blocked.includes(t)).forEach(t => { if (t.mirror) {
+            const d = p.deliverables.find((x) => x.id === t.deliverableId);
+            if (d && d.status !== 'Complete') {
+                d.history.push({ at: nowISO(), from: d.status, to: 'Complete', by: 'Local user', note: 'Bulk' });
+                d.status = 'Complete';
+                d.applicable = true;
+            }
+        }
+        else if (t.status !== 'Complete') {
+            t.history.push({ at: nowISO(), from: t.status, to: 'Complete', by: 'Local user', note: 'Bulk' });
+            t.status = 'Complete';
+        } });
+        log(`Bulk completed ${list.length - blocked.length} tasks`);
+    }
+    if (k === 'na') {
+        const r = await reasonDlg('Bulk Not Applicable', `Mark ${list.length} task(s) Not Applicable.`);
+        if (r === null)
+            return;
+        list.forEach(t => { if (!t.mirror) {
+            t.history.push({ at: nowISO(), from: t.status, to: 'Not Applicable', by: 'Local user', note: r });
+            t.status = 'Not Applicable';
+            t.naReason = r;
+        } });
+        log(`Bulk N/A on ${list.length} tasks: ${r}`);
+    }
+    UI.sel.clear();
+    save();
+    render();
+}
+// ---------- RACI ----------
+function viewRaci() {
+    const p = P();
+    const f = UI.raci;
+    const cnt = (l) => p.raci.filter((r) => r.td === l).length;
+    const list = p.raci.filter((r) => f === 'all' || r.td === f);
+    const c = (v) => v ? `<span class="rc r${esc(v)}">${esc(v)}</span>` : '<span class="muted">—</span>';
+    return pageHead('RACI', 'TD-specific responsibility matrix (Technical Director RACI workbook). Kept separate from the project-level execution RACI in the Production Process Guide.') +
+        `<p class="note">Loaded <b>${p.raci.length} of ${RACI_EXPECTED.total}</b> source assignments. The spec defines ${RACI_EXPECTED.R} Responsible, ${RACI_EXPECTED.C} Consulted, ${RACI_EXPECTED.I} Informed. Only the 17 Responsible rows are named in the spec; the 16 Consulted and 1 Informed rows, the Producer / ProdM / PM columns and the definitions need the workbook (Settings → Source data import).</p>
+    <div class="panel"><div class="tools"><b>My Responsibilities</b>${[['all', 'All'], ['R', 'Responsible'], ['C', 'Consulted'], ['I', 'Informed'], ['A', 'Accountable']].map(([k, l]) => `<button class="btn sm ${f === k ? 'gold' : 'ghost'}" data-act="raciF" data-k="${k}" aria-pressed="${f === k}">${l} ${k === 'all' ? p.raci.length : cnt(k)}</button>`).join('')}</div>
+    <table class="stack"><thead><tr><th>Item</th><th>Producer</th><th>TD</th><th>ProdM</th><th>PM</th><th>Definition</th><th>Counts as TD deliverable</th></tr></thead><tbody>${list.map((r) => `<tr><td>${r.deliverableId ? `<a href="#${r.deliverableId.toLowerCase()}">${esc(r.item)}</a>` : esc(r.item)}</td><td>${c(r.producer)}</td><td>${c(r.td)}</td><td>${c(r.prodM)}</td><td>${c(r.pm)}</td><td class="small">${esc(r.definition) || '<i class="muted">Pending</i>'}</td><td>${r.td === 'R' ? 'Yes' : 'No — visible only'}</td></tr>`).join('') || '<tr><td colspan="7" class="muted">No assignments of this type loaded.</td></tr>'}</tbody></table>
+    <p class="muted small">R Responsible · A Accountable · C Consulted · I Informed</p></div>`;
+}
+// ---------- issues ----------
+function viewIssues() {
+    const p = P();
+    const f = UI.f.iss || 'open';
+    const list = p.issues.filter((i) => inSpace(i) && (f === 'all' || (f === 'open' ? ['Open', 'In Progress'].includes(i.status) : !['Open', 'In Progress'].includes(i.status)))).sort((a, b) => SEVERITIES.indexOf(a.severity) - SEVERITIES.indexOf(b.severity) || a.num - b.num);
+    return pageHead('Issues & Decisions', 'Issue register. Separate risk, decision and scope-change registers arrive in Release 1.2.', '<button class="btn gold" data-act="addIssue">Add issue</button>') +
+        `<div class="panel"><div class="tools"><select id="issF" aria-label="Show">${optsKV([['open', 'Open and in progress'], ['closed', 'Resolved and closed'], ['all', 'All']], f)}</select><span class="muted">${list.length} shown</span></div>
+    <table class="stack"><thead><tr><th>#</th><th>Issue</th><th>Severity</th><th>Department</th><th>Space</th><th>Responsible</th><th>Due</th><th>Status</th></tr></thead><tbody>${list.map((i) => `<tr><td>${i.num}</td><td><button class="lnk" data-act="editIssue" data-id="${i.id}">${esc(i.desc)}</button>${i.action ? `<div class="small muted">Action: ${esc(i.action)}</div>` : ''}${i.related ? `<div class="small muted">Related: ${esc(i.related)}</div>` : ''}</td><td>${chip(i.severity)}</td><td>${esc(i.dept)}</td><td class="small">${esc(spaceName(p, i.spaceId))}</td><td>${esc(i.owner)}</td><td class="nw">${fmtDate(i.due)}</td><td>${chip(i.status)}</td></tr>`).join('') || '<tr><td colspan="8" class="muted">No issues.</td></tr>'}</tbody></table></div>`;
+}
+async function editIssue(id) {
+    const p = P();
+    const isNew = !id;
+    const i = isNew ? { id: uid('i_'), num: Math.max(0, ...p.issues.map((x) => x.num)) + 1, date: todayIn(p.timeZone), dept: 'Production', spaceId: null, desc: '', severity: 'Medium', owner: '', action: '', due: '', related: '', resolution: '', status: 'Open', file: '' } : p.issues.find((x) => x.id === id);
+    if (!i)
+        return;
+    const r = await dialog(isNew ? 'Add issue' : `Issue #${i.num}`, `<div class="fg">${fld('Description', `<textarea name="desc" rows="2" required data-label="Description">${esc(i.desc)}</textarea>`, 'w2')}${fld('Date identified', `<input type="date" name="date" value="${esc(i.date)}">`)}${fld('Severity', `<select name="severity">${opts(SEVERITIES, i.severity)}</select>`)}${fld('Department', `<select name="dept">${opts(DEPARTMENTS, i.dept)}</select>`)}${fld('Show space', `<select name="spaceId">${spaceOpts(p, i.spaceId)}</select>`)}${fld('Responsible person', `<input name="owner" value="${esc(i.owner)}">`)}${fld('Due date', `<input type="date" name="due" value="${esc(i.due)}">`)}${fld('Required action', `<input name="action" value="${esc(i.action)}">`, 'w2')}${fld('Related task or deliverable', `<input name="related" value="${esc(i.related)}" list="relList">`)}${fld('Status', `<select name="status">${opts(ISSUE_STATUS, i.status)}</select>`)}${fld('Resolution', `<input name="resolution" value="${esc(i.resolution)}">`, 'w2')}${fld('Supporting documentation (link)', `<input name="file" value="${esc(i.file || '')}">`, 'w2')}</div><datalist id="relList">${p.deliverables.map((d) => `<option value="${d.id}">${esc(d.name)}</option>`).join('')}</datalist>`, isNew ? 'Add issue' : 'Save', false, true);
+    if (!r)
+        return;
+    Object.assign(i, r, { spaceId: r.spaceId || null });
+    if (isNew)
+        p.issues.push(i);
+    log(`Issue #${i.num} ${isNew ? 'added' : 'updated'}: ${i.severity} · ${i.status}`);
+    save();
+    render();
+}
+// ---------- reports ----------
+function reportBody(p, k) {
+    const m = metrics(p);
+    const today = m.today;
+    const rows = (head, body) => `<table class="rt"><thead><tr>${head.map(h => `<th>${esc(h)}</th>`).join('')}</tr></thead><tbody>${body.map(r => `<tr>${r.map(c => `<td>${c}</td>`).join('')}</tr>`).join('') || `<tr><td colspan="${head.length}">None</td></tr>`}</tbody></table>`;
+    if (k === 'exec')
+        return ['Executive Production Status Report', `<div class="rk"><div><b>${m.daysToLoadIn ?? '—'}</b>Days to load-in</div><div><b>${pctTxt(m.delDone, m.delApplicable)}</b>TD deliverables</div><div><b>${pctTxt(m.clDone, m.clApplicable)}</b>Checklist</div><div><b>${m.over.length}</b>Overdue</div><div><b>${m.critIssues.length}</b>Critical issues</div><div><b>${m.spacesReady.length}/${p.spaces.length}</b>Spaces ready</div></div>
+    <h4>Event</h4>${rows(['Client', 'Venue', 'Load-in', 'Shows', 'Strike', 'Execution model'], [[esc(p.client), esc(p.venue + (p.cityState ? ', ' + p.cityState : '')), fmtDate(p.loadIn), `${fmtDate(p.showStart)} – ${fmtDate(p.showEnd)}`, fmtDate(p.strike), esc(p.executionModel)]])}
+    <h4>Phases</h4>${rows(['Phase', 'Milestones complete'], m.phases.map(ph => [esc(ph.name), ph.total ? `${ph.done} / ${ph.total}` : 'Not Applicable']))}
+    <h4>Critical issues</h4>${rows(['#', 'Issue', 'Responsible', 'Due', 'Status'], m.critIssues.map((i) => [String(i.num), esc(i.desc), esc(i.owner), fmtDate(i.due), esc(i.status)]))}
+    <h4>Space readiness</h4>${rows(['Space', 'Type', 'Ready'], p.spaces.map((s) => [esc(s.name), esc(s.type), spaceReady(s) === null ? 'Not Applicable' : spaceReady(s) ? 'Ready' : 'Not ready']))}`];
+    if (k === 'td')
+        return ['TD Deliverables Report', rows(['ID', 'Deliverable', 'Dept', 'Status', 'Rev', 'Approved rev', 'Assigned', 'Due'], p.deliverables.filter((d) => UI.rInclDone || !isDone(delivStatus(d))).map((d) => { const dt = delivDates(d); return [esc(d.id), esc(d.name), esc(d.dept), esc(delivStatus(d)) + (overdue(d.due, delivStatus(d), today) ? ' · OVERDUE' : ''), esc(d.revision || '—'), esc(dt.approvedRev || '—'), esc(d.assignee), fmtDate(d.due)]; }))];
+    const open = p.tasks.filter((t) => !t.mirror && !isDone(taskStatus(p, t)) && !isNA(taskStatus(p, t))).sort((a, b) => (b.critical - a.critical) || String(a.due || '9').localeCompare(String(b.due || '9')));
+    return ['Outstanding Action Items', `<h4>Open issues</h4>${rows(['#', 'Severity', 'Issue', 'Responsible', 'Due'], p.issues.filter((i) => ['Open', 'In Progress'].includes(i.status)).map((i) => [String(i.num), esc(i.severity), esc(i.desc), esc(i.owner), fmtDate(i.due)]))}
+    <h4>Open deliverables</h4>${rows(['ID', 'Deliverable', 'Status', 'Due'], m.delRemaining.map((x) => [esc(x.d.id), esc(x.d.name), esc(x.s), fmtDate(x.d.due)]))}
+    <h4>Open checklist tasks (${open.length})</h4>${rows(['Ref', 'Task', 'Category', 'Status', 'Assigned', 'Due'], open.map((t) => [esc(t.ref), esc(t.name) + (t.critical ? ' · CRITICAL' : ''), esc(t.section), esc(taskStatus(p, t)) + (overdue(t.due, taskStatus(p, t), today) ? ' · OVERDUE' : ''), esc(t.assignee), fmtDate(t.due)]))}`];
+}
+function viewReports() {
+    const p = P();
+    const [title, body] = reportBody(p, UI.report);
+    const planned = ['Department checklist report', 'Upcoming deadlines report', 'Production contact list', 'Document revision register', 'Labor and equipment status report', 'Tie Down packet', 'Systems Verified report', 'Show Ready report', 'Post-show technical report', 'Complete Production Show Book'];
+    return pageHead('Reports & Closeout', 'Reports are generated from current project data.') +
+        `<div class="panel noprint"><div class="tools wrap"><select id="repK" aria-label="Report">${optsKV([['exec', 'Executive production status'], ['td', 'TD deliverables'], ['out', 'Outstanding action items']], UI.report)}</select>
+    <select id="repT" aria-label="Style">${optsKV([['print', 'White print version'], ['dark', 'Dark presentation version']], UI.reportTheme)}</select>
+    ${fld('Document revision', `<input data-b="p::reportRev" value="${esc(p.reportRev)}" class="sm">`)}${UI.report === 'td' ? `<label class="ck"><input type="checkbox" id="repDone"${UI.rInclDone ? ' checked' : ''}>Include completed</label>` : ''}
+    <button class="btn gold" data-act="print">Print / PDF</button><button class="btn ghost" data-act="copyReport">Copy as text</button></div>
+    <p class="muted small">Planned in Release 1.3: ${planned.join(' · ')}.</p></div>
+    <div class="report ${UI.reportTheme}" id="report"><table class="rpage"><thead><tr><td><div class="rh"><div class="rEv">${esc(p.name)}</div><div class="rMeta"><span><b>${esc(title)}</b></span><span>Show # ${esc(p.showNumber || '—')}</span><span>Generated ${fmtDate(todayIn(p.timeZone))}</span><span>Rev ${esc(p.reportRev || 'A')}</span></div></div></td></tr></thead>
+    <tbody><tr><td>${body}<p class="rf">TD Production Planner v${APP_VERSION} · ${p.demo ? 'Demonstration data — fictional · ' : ''}Not official company software</p></td></tr></tbody></table></div>`;
+}
+function afterReport() { }
+// ---------- settings ----------
+function viewPrefs() {
+    const p = P();
+    const counts = Object.entries(EXPECTED_COUNTS).map(([s, n]) => { const have = CHECKLIST.find(c => c[0] === s)?.[3].length || 0; return `<tr><td>${esc(s)}</td><td class="r">${n}</td><td class="r">${have}</td><td>${have === n ? chip('Complete', '') : chip('Blocked')}</td></tr>`; }).join('');
+    return pageHead('Settings', 'Templates, selection lists, storage and data transfer.') +
+        `<div class="grid2"><section class="panel"><h3>Storage</h3><p>${Store.mode === 'memory' ? '<b class="warnTxt">Browser storage is unavailable in this view.</b> Changes last only until the page is closed. Use Export to keep your work.' : `Projects are saved in <b>this browser only</b> using ${Store.mode === 'indexeddb' ? 'IndexedDB' : 'localStorage'}. This is not a shared production database — other people and devices cannot see it. Export regularly as a backup.`}</p>
+      <div class="row wrap"><button class="btn" data-act="exportAll">Export all projects (JSON backup)</button><button class="btn" data-act="import">Import project or backup</button>${p ? '<button class="btn ghost" data-act="exportProj" data-id="' + esc(p.id) + '">Export current project</button>' : ''}</div>
+      <h3 class="mt">Selection lists</h3><p class="muted small">Business types and opportunity assessment categories should match the Production Process Guide. One per line.</p>
+      ${fld('Business types', `<textarea id="lstBT" rows="4">${esc(S.lists.businessTypes.join('\n'))}</textarea>`)}${fld('Opportunity assessment', `<textarea id="lstOA" rows="4">${esc(S.lists.opportunity.join('\n'))}</textarea>`)}<button class="btn sm" data-act="saveLists">Save lists</button></section>
+    <section class="panel"><h3>Source templates</h3><p>Template version <b>${TEMPLATE_VERSION}</b> · schema v${SCHEMA_VERSION} · app v${APP_VERSION}</p>
+      <table class="small"><thead><tr><th>Checklist section</th><th class="r">Expected</th><th class="r">Loaded</th><th></th></tr></thead><tbody>${counts}<tr><td><b>Total</b></td><td class="r"><b>138</b></td><td class="r"><b>${CHECKLIST.reduce((a, c) => a + c[3].length, 0)}</b></td><td></td></tr></tbody></table>
+      <p class="note">Counts match the spec, but task wording is <b>interim (proposed)</b>. Replace it with the source checklist workbook using the import below.</p>
+      ${p ? `<h3 class="mt">Source data import — ${esc(p.name)}</h3><p class="muted small">Paste CSV with a header row. Checklist: <code>section,task,row,department</code>. RACI: <code>item,producer,td,prodm,pm,definition</code>. Definitions: <code>id,definition</code> (TD-01… or P2-4…).</p>
+      <select id="srcK" aria-label="Import type"><option value="checklist">Checklist (replaces proposed tasks)</option><option value="raci">RACI (replaces RACI rows)</option><option value="defs">Definitions (deliverables and milestones)</option></select><textarea id="srcCsv" rows="5" aria-label="CSV"></textarea><button class="btn sm gold" data-act="srcImport">Import source data</button>` : ''}</section></div>
+    <section class="panel"><h3>Changelog</h3><ul><li><b>1.0.0</b> — Release 1.0 Foundation: projects, event setup, show spaces, readiness matrix, production workflow with separate technical/approval tracking, 17 TD deliverables with revision workflow, master checklist (138 interim tasks, 18 sections), RACI view, issue register, three live reports, JSON import/export, browser persistence.</li></ul></section>`;
+}
+// ---------- planned modules ----------
+const PLANNED = {
+    documents: ['Drawings & Documents', '1.1', 'Central document register: document number, title, department, revision, author, reviewer, approval status, file location and distribution history. Superseded revisions stay accessible; a new revision never inherits approval.', 'Deliverable revisions and approvals are already tracked on each TD deliverable page.'],
+    schedule: ['Schedule', '1.1', 'List, calendar and timeline views; deadlines relative to load-in with preview before recalculation; locked deadlines; ICS export in the venue time zone.', 'Key dates are entered in Event Setup and drive the dashboard countdowns. Due dates on tasks, deliverables and milestones feed Upcoming Deadlines.'],
+    contacts: ['Contacts', '1.1', 'Production team, department heads, venue, vendors, client, labor, trucking and emergency contacts, linked to tasks, deliverables and issues; show-book export.', 'Production team roles are entered in Event Setup.'],
+    resources: ['Labor & Equipment', '1.1', 'Requested versus confirmed labor and equipment, internal versus vendor orders, automatic shortage flags, venue service orders.', 'Order tasks are tracked today in the Master Checklist (Venue and Vendor Orders, Video Orders, Audio Orders, Rigging Orders).'],
+    verify: ['Systems & Show Ready', '1.2', 'Field verification per space for Audio, Video, Lighting, House/Staging, Platform and Visual Services, IT and Presenter Support; evidence, corrective actions; failed critical checks block readiness; 60-minute Show Ready countdown. The application records verification; it does not certify rigging, electrical or other safety-critical systems.', 'A department-level readiness matrix is already working on the Show Spaces page.'],
+    integrations: ['TD Applications', '2.0', 'Validated JSON imports from TD LED, TD PROJ, TD AUDIO, TD LIGHT, TD POWER, TD RIG and TD PHOTO. Each imported record carries source application, source ID, source version and import date. Specialist calculations stay in each designer app.', 'No integrations are connected. The record schema below is reserved.'],
+};
+function viewPlanned(v) {
+    const x = PLANNED[v];
+    if (!x)
+        return `<section class="panel empty"><p>Page not found. <a href="#dashboard">Dashboard</a></p></section>`;
+    return pageHead(x[0], `<span class="chip warn">Planned · Release ${x[1]}</span> Not functional in this release.`) +
+        `<section class="panel"><h3>Planned scope</h3><p>${esc(x[2])}</p><h3 class="mt">Available now</h3><p>${esc(x[3])}</p>${v === 'integrations' ? `<pre class="code">{ "sourceApp": "TD LED", "sourceId": "wall-01", "sourceVersion": "1.4.2", "importedAt": "2027-01-10T18:00:00Z", "payload": { } }</pre><ul>${['TD LED — LED wall configurations, equipment lists, processing and wiring', 'TD PROJ — screens, projectors, lenses and projection calculations', 'TD AUDIO — arrays, cabinet quantities, subs and coverage', 'TD LIGHT — fixture lists, plots and control', 'TD POWER — electrical calculations and distribution', 'TD RIG — truss and motor schedules, rigging documentation', 'TD PHOTO — reference photography and install timelines'].map(s => `<li>${esc(s)} <span class="chip na">Not connected</span></li>`).join('')}</ul>` : ''}</section>`;
+}
+// TD PLAN — actions, import/export, routing and start-up
+function exportJSON(obj) { return JSON.stringify(obj, null, 2); }
+function fileSafe(s) { return s.replace(/[^A-Za-z0-9 _.-]/g, '').trim().replace(/\s+/g, '_') || 'project'; }
+let DL = null; // Claude viewer download capability, when present
+async function showExport(name, json, ext = '.tdplan.json') {
+    const fname = fileSafe(name) + ext;
+    const inViewer = !!window.claude?.use;
+    let url = '';
+    if (!DL && !inViewer) {
+        try {
+            url = URL.createObjectURL(new Blob([json], { type: ext.endsWith('csv') ? 'text/csv' : 'application/json' }));
+        }
+        catch { }
+    }
+    const p = dialog(`Export — ${name}`, `<p class="muted small">Copy the data or save it as a file.</p><textarea id="expTxt" rows="12" readonly>${esc(json)}</textarea>
+    <div class="row"><button type="button" class="btn gold" data-act="copyExp">Copy</button>${DL ? `<button type="button" class="btn" id="dlBtn">Save file</button>` : url ? `<a class="btn" href="${url}" download="${esc(fname)}">Save file</a>` : ''}<span class="muted small">${esc(fname)} · ${(json.length / 1024).toFixed(1)} KB</span></div>`, '', false, true);
+    const b = document.getElementById('dlBtn');
+    if (b)
+        b.onclick = async () => { try {
+            await DL.save({ filename: fname, data: json });
+            toast('File saved');
+        }
+        catch {
+            toast('Save was declined or blocked — use Copy instead');
+        } };
+    await p;
+}
+async function copyText(t) { try {
+    await navigator.clipboard.writeText(t);
+    toast('Copied to clipboard');
+}
+catch {
+    toast('Copy blocked — select the text and copy manually');
+} }
+async function importFlow() {
+    const r = await dialog('Import project', `<p class="muted small">Choose a <code>.tdplan.json</code> file or paste exported JSON. A full backup imports every project it contains.</p><input type="file" id="impFile" accept=".json,application/json" aria-label="Choose file"><textarea name="json" id="impTxt" rows="8" placeholder="…or paste JSON here"></textarea>`, 'Import', false, true);
+    if (!r)
+        return;
+    const txt = (r.json || '').trim();
+    if (!txt) {
+        toast('Nothing to import.');
+        return;
+    }
+    let data;
+    try {
+        data = JSON.parse(txt);
+    }
+    catch (e) {
+        await dialog('Import rejected', `<p>The text is not valid JSON.</p><p class="small muted">${esc(e.message)}</p>`, '');
+        return;
+    }
+    const list = data && data.kind === 'TD-PLAN-BACKUP' && Array.isArray(data.projects) ? data.projects : [data];
+    const errs = [];
+    const ok = [];
+    list.forEach((p, i) => { const e = validateProject(p); if (e.length)
+        errs.push(`${list.length > 1 ? `Project ${i + 1}: ` : ''}${e.join(' ')}`);
+    else
+        ok.push(migrate(p)); });
+    if (errs.length) {
+        await dialog('Import rejected', `<p>Nothing was imported.</p><ul>${errs.map(e => `<li>${esc(e)}</li>`).join('')}</ul>`, '');
+        return;
+    }
+    let lastId = null;
+    for (const p of ok) {
+        const ex = S.projects.find((x) => x.id === p.id);
+        if (ex) {
+            const c = await dialog('Project already exists', `<p>“${esc(ex.name)}” already exists in this browser.</p><label class="ck"><input type="radio" name="how" value="copy" checked onclick="this.form.how2.value='copy'">Import as a separate copy (new identifiers)</label><label class="ck"><input type="radio" name="how" value="replace" onclick="this.form.how2.value='replace'">Replace the existing project</label><input type="hidden" name="how2" value="copy">`, 'Continue');
+            if (!c)
+                continue;
+            if (c.how2 === 'replace') {
+                S.projects[S.projects.indexOf(ex)] = p;
+                lastId = p.id;
+            }
+            else {
+                const cp = reidentify(p);
+                S.projects.push(cp);
+                lastId = cp.id;
+            }
+        }
+        else {
+            S.projects.push(p);
+            lastId = p.id;
+        }
+    }
+    if (lastId) {
+        S.activeId = lastId;
+        log('Project imported');
+        save();
+        location.hash = 'dashboard';
+        render();
+        toast(`Imported ${ok.length} project${ok.length > 1 ? 's' : ''}`);
+    }
+}
+function parseCSV(t) {
+    const out = [];
+    let row = [], cell = '', q = false;
+    for (let i = 0; i < t.length; i++) {
+        const c = t[i];
+        if (q) {
+            if (c === '"' && t[i + 1] === '"') {
+                cell += '"';
+                i++;
+            }
+            else if (c === '"')
+                q = false;
+            else
+                cell += c;
+        }
+        else if (c === '"')
+            q = true;
+        else if (c === ',' || c === '\t') {
+            row.push(cell);
+            cell = '';
+        }
+        else if (c === '\n' || c === '\r') {
+            if (c === '\r' && t[i + 1] === '\n')
+                i++;
+            row.push(cell);
+            out.push(row);
+            row = [];
+            cell = '';
+        }
+        else
+            cell += c;
+    }
+    if (cell || row.length) {
+        row.push(cell);
+        out.push(row);
+    }
+    return out.filter(r => r.some(c => c.trim()));
+}
+async function sourceImport() {
+    const p = P();
+    const k = $('#srcK').value;
+    const rows = parseCSV($('#srcCsv').value);
+    if (rows.length < 2) {
+        toast('Paste CSV with a header row and at least one data row.');
+        return;
+    }
+    const head = rows[0].map(h => h.trim().toLowerCase());
+    const col = (r, n) => (r[head.indexOf(n)] || '').trim();
+    const data = rows.slice(1);
+    if (k === 'checklist') {
+        if (head.indexOf('task') < 0 || head.indexOf('section') < 0) {
+            toast('Checklist CSV needs "section" and "task" columns.');
+            return;
+        }
+        const seen = new Set();
+        const valid = data.filter(r => { const t = col(r, 'task'); const key = col(r, 'section') + '|' + t; if (!t || seen.has(key))
+            return false; seen.add(key); return true; });
+        const skipped = data.length - valid.length;
+        if (!(await confirmDlg('Replace checklist', `Replace ${p.tasks.filter((t) => t.origin !== 'custom').length} proposed tasks with ${valid.length} source tasks? Custom tasks are kept. ${skipped} blank or repeated row(s) will be skipped. Statuses on replaced tasks are lost.`, 'Replace', true)))
+            return;
+        const keep = p.tasks.filter((t) => t.origin === 'custom');
+        p.tasks = valid.map((r, i) => ({ id: uid('t_'), ref: 'CL-' + String(i + 1).padStart(3, '0'), sourceRow: col(r, 'row') || null, origin: 'source', section: col(r, 'section'), order: i + 1, name: col(r, 'task'), status: 'Not Started', assignee: '', due: '', priority: 'Normal', critical: false, dept: DEPARTMENTS.includes(col(r, 'department')) ? col(r, 'department') : 'Production', spaceId: null, milestoneId: '', deliverableId: null, mirror: false, notes: '', file: '', deps: [], naReason: '', history: [] })).concat(keep);
+        log(`Source checklist imported: ${valid.length} tasks (${skipped} skipped)`);
+    }
+    else if (k === 'raci') {
+        p.raci = data.filter(r => col(r, 'item')).map((r, i) => {
+            const item = col(r, 'item');
+            const d = p.deliverables.find((x) => x.name.toLowerCase() === item.toLowerCase());
+            return { id: 'RACI-' + (i + 1), item, deliverableId: d ? d.id : null, producer: col(r, 'producer').toUpperCase(), td: col(r, 'td').toUpperCase(), prodM: col(r, 'prodm').toUpperCase(), pm: col(r, 'pm').toUpperCase(), definition: col(r, 'definition'), origin: 'source' };
+        });
+        p.raci.forEach((r) => { if (r.deliverableId && r.definition) {
+            const d = p.deliverables.find((x) => x.id === r.deliverableId);
+            if (d && !d.definition) {
+                d.definition = r.definition;
+                d.defOrigin = 'source';
+            }
+        } });
+        log(`Source RACI imported: ${p.raci.length} rows`);
+    }
+    else {
+        let n = 0;
+        data.forEach(r => { const id = col(r, 'id').toUpperCase(); const def = col(r, 'definition'); const rec = p.deliverables.find((x) => x.id === id) || p.milestones.find((x) => x.id === id); if (rec && def) {
+            rec.definition = def;
+            rec.defOrigin = 'source';
+            n++;
+        } });
+        log(`Source definitions imported: ${n}`);
+    }
+    save();
+    render();
+    toast('Source data imported');
+}
+function checklistCSV(p) {
+    const q = (v) => `"${String(v ?? '').replace(/"/g, '""')}"`;
+    return ['Ref,Category,Task,Department,Space,Status,Assigned,Due,Priority,Critical,Milestone,Deliverable,Notes'].concat(p.tasks.map((t) => [t.ref, t.section, t.name, t.dept, spaceName(p, t.spaceId), taskStatus(p, t), t.assignee, t.due, t.priority, t.critical ? 'Yes' : '', t.milestoneId, t.deliverableId || '', t.notes].map(q).join(','))).join('\n');
+}
+// ---------- click actions ----------
+const ACTIONS = {
+    nav: () => { UI.nav = !UI.nav; document.body.classList.toggle('navOpen', UI.nav); },
+    newBlank: async () => {
+        const r = await dialog('New blank project', `${fld('Event name', '<input name="name" required data-label="Event name">')}${fld('Event time zone', `<input name="tz" value="${esc(Intl.DateTimeFormat().resolvedOptions().timeZone || 'America/Los_Angeles')}" required data-label="Time zone">`)}`, 'Create');
+        if (!r)
+            return;
+        const p = blankProject(r.name.trim());
+        p.timeZone = r.tz.trim();
+        p.activity.push({ id: uid('a_'), at: nowISO(), text: 'Project created' });
+        S.projects.push(p);
+        S.activeId = p.id;
+        UI.sel.clear();
+        save();
+        location.hash = 'setup';
+        render();
+    },
+    newDemo: () => { const p = demoProject(); S.projects.push(p); S.activeId = p.id; UI.sel.clear(); save(); location.hash = 'dashboard'; render(); toast('SUMMIT 2027 demo created'); },
+    import: () => importFlow(),
+    open: (el) => { S.activeId = el.dataset.id; UI.sel.clear(); UI.f = {}; save(); location.hash = 'dashboard'; render(); },
+    dupProj: async (el) => { const src = S.projects.find((x) => x.id === el.dataset.id); if (!(await confirmDlg('Duplicate as clean template', `Create a copy of “${esc(src.name)}” that keeps show spaces, departments, applicability and custom tasks, and resets statuses, approvals, dates, personnel and issues?`, 'Duplicate')))
+        return; const p = duplicateProject(src); S.projects.push(p); save(); render(); toast('Project duplicated'); },
+    archive: (el) => { const p = S.projects.find((x) => x.id === el.dataset.id); p.archived = true; save(); render(); toast('Archived'); },
+    restore: (el) => { const p = S.projects.find((x) => x.id === el.dataset.id); p.archived = false; save(); render(); toast('Restored'); },
+    delProj: async (el) => { const p = S.projects.find((x) => x.id === el.dataset.id); const r = await dialog('Delete project', `<p>Permanently delete <b>${esc(p.name)}</b> and all its records from this browser? This cannot be undone. Export first if you may need it.</p>${fld('Type the event name to confirm', '<input name="c" required data-label="Event name">')}`, 'Delete', true); if (!r)
+        return; if (r.c.trim() !== p.name) {
+        toast('Name did not match — not deleted.');
+        return;
+    } S.projects = S.projects.filter((x) => x !== p); if (S.activeId === p.id)
+        S.activeId = S.projects.find((x) => !x.archived)?.id || null; save(); render(); toast('Project deleted'); },
+    exportProj: (el) => { const p = S.projects.find((x) => x.id === el.dataset.id); showExport(p.name, exportJSON(p)); },
+    exportAll: () => showExport('TD-PLAN backup', exportJSON({ kind: 'TD-PLAN-BACKUP', app: 'TD-PLAN', appVersion: APP_VERSION, schemaVersion: SCHEMA_VERSION, exportedAt: nowISO(), projects: S.projects })),
+    copyExp: () => copyText($('#expTxt').value),
+    drill: (el) => { const [title, list] = drillList(el.dataset.k); dialog(title, list.length ? `<ul class="att">${list.map((r) => `<li><button type="button" class="lnk" data-act="goRec" data-k="${r.kind}" data-id="${esc(r.id)}">${esc(r.name)}</button><span class="muted small">${esc(r.kind)}</span>${chip(r.status)}<span class="nw muted">${fmtDate(r.due)}</span></li>`).join('')}</ul>` : '<p class="muted">No records.</p>', '', false, true); },
+    goRec: (el) => goRec(el.dataset.k, el.dataset.id),
+    addSpace: async () => { const p = P(); const r = await dialog('Add show space', `${fld('Name', '<input name="name" required data-label="Name">')}${fld('Type', `<select name="type">${opts(SPACE_TYPES, 'Breakout Room')}</select>`)}`, 'Add'); if (!r)
+        return; p.spaces.push(newSpace(r.name.trim(), r.type, r.type === 'General Session' ? ['Audio', 'Video', 'LED', 'Lighting', 'Staging', 'Rigging', 'Power', 'Communications'] : r.type === 'Breakout Room' ? ['Audio', 'Video', 'Projection', 'Power'] : ['Power'])); log(`Show space added: ${r.name}`); save(); render(); },
+    dupSpace: async (el) => {
+        const p = P();
+        const s = p.spaces.find((x) => x.id === el.dataset.id);
+        const r = await dialog('Duplicate show space', `<p class="small muted">Copies the department configuration of “${esc(s.name)}”. Readiness resets to Not Tested. Space-specific tasks are copied as new, not-started tasks.</p>${fld('Names (one per line)', `<textarea name="names" rows="3" required data-label="Names">${esc(s.name)} copy</textarea>`)}`, 'Duplicate');
+        if (!r)
+            return;
+        r.names.split('\n').map((n) => n.trim()).filter(Boolean).forEach((n) => {
+            const c = clone(s);
+            c.id = uid('s_');
+            c.name = n;
+            DEPARTMENTS.forEach(d => c.readiness[d] = 'Not Tested');
+            p.spaces.push(c);
+            p.tasks.filter((t) => t.spaceId === s.id && !t.mirror).forEach((t) => { const nt = clone(t); nt.id = uid('t_'); nt.spaceId = c.id; nt.status = 'Not Started'; nt.history = []; nt.deps = []; nt.ref = t.ref + '-' + p.spaces.length; p.tasks.push(nt); });
+        });
+        log(`Show space duplicated from ${s.name}`);
+        save();
+        render();
+    },
+    delSpace: async (el) => { const p = P(); const s = p.spaces.find((x) => x.id === el.dataset.id); const n = p.tasks.filter((t) => t.spaceId === s.id).length; if (!(await confirmDlg('Delete show space', `Delete “${esc(s.name)}”? ${n} task(s) assigned to it become event-wide.`, 'Delete', true)))
+        return; p.tasks.forEach((t) => { if (t.spaceId === s.id)
+        t.spaceId = null; }); p.deliverables.forEach((d) => { if (d.spaceId === s.id)
+        d.spaceId = null; }); p.issues.forEach((i) => { if (i.spaceId === s.id)
+        i.spaceId = null; }); p.spaces = p.spaces.filter((x) => x !== s); log(`Show space deleted: ${s.name}`); save(); render(); },
+    approveMs: async (el) => {
+        const p = P();
+        const m = p.milestones.find((x) => x.id === el.dataset.id);
+        if (m.techStatus !== 'Complete' && !(await confirmDlg('Technical work not complete', `Technical status for ${esc(m.name)} is “${esc(m.techStatus)}”. Record production approval anyway?`, 'Continue')))
+            return;
+        const r = await dialog(`Record approval — ${m.id} ${m.name}`, `${fld('Approved by (authorized or designated person)', `<input name="by" required data-label="Name" value="${esc(p.executionModel === 'Producer-led' ? p.producer : p.projectManager)}">`)}${fld('Date', `<input type="date" name="at" value="${todayIn(p.timeZone)}" required data-label="Date">`)}${fld('Evidence or note', '<input name="note">')}`, 'Record approval');
+        if (!r)
+            return;
+        m.approval = { by: r.by, at: r.at, note: r.note };
+        m.history.push({ at: nowISO(), to: 'Approved', by: r.by, note: r.note });
+        log(`Milestone ${m.id} ${m.name} approved by ${r.by}`);
+        save();
+        render();
+    },
+    revokeMs: async (el) => { const p = P(); const m = p.milestones.find((x) => x.id === el.dataset.id); const r = await reasonDlg('Revoke approval', `Revoke production approval for ${esc(m.name)}?`); if (r === null)
+        return; m.history.push({ at: nowISO(), to: 'Approval revoked', by: 'Local user', note: r }); m.approval = null; log(`Milestone ${m.id} approval revoked: ${r}`); save(); render(); },
+    msTasks: (el) => { UI.f = { ms: el.dataset.id }; location.hash = 'checklist'; render(); },
+    clearMs: () => { delete UI.f.ms; render(); },
+    dEvent: (el) => deliverableEvent(el.dataset.id, el.dataset.k),
+    editTask: (el) => editTask(el.dataset.id), addTask: () => editTask(null),
+    addSection: async () => { const p = P(); const r = await dialog('Add custom category', fld('Category name', '<input name="n" required data-label="Category name">'), 'Add'); if (!r)
+        return; if (!p.customSections.includes(r.n.trim()))
+        p.customSections.push(r.n.trim()); UI.f.sec = r.n.trim(); save(); editTask(null); },
+    csvTasks: () => showExport(P().name + ' checklist', checklistCSV(P()), '.csv'),
+    bulk: (el) => bulk(el.dataset.k),
+    raciF: (el) => { UI.raci = el.dataset.k; render(); },
+    addIssue: () => editIssue(null), editIssue: (el) => editIssue(el.dataset.id),
+    print: () => { try {
+        window.print();
+    }
+    catch {
+        toast('Printing is blocked in this viewer — open the app standalone to print.');
+    } },
+    copyReport: () => copyText($('#report').innerText),
+    saveLists: () => { S.lists.businessTypes = $('#lstBT').value.split('\n').map(s => s.trim()).filter(Boolean); S.lists.opportunity = $('#lstOA').value.split('\n').map(s => s.trim()).filter(Boolean); save(); toast('Lists saved'); },
+    srcImport: () => sourceImport(),
+};
+// ---------- event wiring ----------
+document.addEventListener('click', (e) => {
+    const el = e.target.closest('[data-act]');
+    if (!el) {
+        if (UI.nav && !e.target.closest('#nav')) {
+            UI.nav = false;
+            document.body.classList.remove('navOpen');
+        }
+        return;
+    }
+    if (el.tagName === 'A' && el.dataset.act !== 'goRec') { /* allow hash nav + action */ }
+    const f = ACTIONS[el.dataset.act];
+    if (f) {
+        if (el.tagName === 'BUTTON' || el.dataset.act === 'open' || el.dataset.act === 'msTasks')
+            e.preventDefault();
+        f(el);
+    }
+});
+document.addEventListener('change', (e) => {
+    const el = e.target;
+    if (el.dataset.b)
+        return bindField(el);
+    const a = el.dataset.actChange;
+    const p = P();
+    if (a === 'done') {
+        const t = p.tasks.find((x) => x.id === el.dataset.id);
+        changeStatus('t', t, el.checked ? 'Complete' : 'In Progress');
+        return;
+    }
+    if (a === 'sel') {
+        el.checked ? UI.sel.add(el.dataset.id) : UI.sel.delete(el.dataset.id);
+        render();
+        return;
+    }
+    if (a === 'selAll') {
+        checklistRows(p).forEach((t) => el.checked ? UI.sel.add(t.id) : UI.sel.delete(t.id));
+        render();
+        return;
+    }
+    if (a === 'applic') {
+        const d = p.deliverables.find((x) => x.id === el.dataset.id);
+        if (el.value === '0')
+            changeStatus('d', d, 'Not Applicable');
+        else {
+            d.applicable = true;
+            if (d.status === 'Not Applicable')
+                d.status = 'Not Started';
+            d.history.push({ at: nowISO(), from: 'Not Applicable', to: d.status, by: 'Local user' });
+            save();
+            render();
+        }
+        return;
+    }
+    const id = el.id;
+    if (id === 'projSel') {
+        S.activeId = el.value;
+        UI.sel.clear();
+        UI.f = {};
+        UI.space = 'all';
+        save();
+        render();
+        return;
+    }
+    if (id === 'spaceSel') {
+        UI.space = el.value;
+        render();
+        return;
+    }
+    if (id === 'impFile' && el.files?.[0]) {
+        el.files[0].text().then(t => { $('#impTxt').value = t; });
+        return;
+    }
+    const map = { clgroup: 'group', clst: 'st', cldept: 'dept', clsec: 'sec', dst: 'dst', issF: 'iss' };
+    if (map[id]) {
+        UI.f[map[id]] = el.value;
+        render();
+        return;
+    }
+    const cks = { clcrit: 'crit', clover: 'over', clna: 'hideNA', cldone: 'hideDone' };
+    if (cks[id]) {
+        UI.f[cks[id]] = el.checked;
+        render();
+        return;
+    }
+    if (id === 'projShow') {
+        UI.projShow = el.value;
+        render();
+        return;
+    }
+    if (id === 'repK') {
+        UI.report = el.value;
+        render();
+        return;
+    }
+    if (id === 'repT') {
+        UI.reportTheme = el.value;
+        render();
+        return;
+    }
+    if (id === 'repDone') {
+        UI.rInclDone = el.checked;
+        render();
+        return;
+    }
+});
+document.addEventListener('input', (e) => {
+    const el = e.target;
+    const q = { clq: 'q', dq: 'dq' };
+    if (q[el.id]) {
+        UI.f[q[el.id]] = el.value;
+        render();
+        return;
+    }
+    if (el.id === 'projQ') {
+        UI.projQ = el.value;
+        render();
+        return;
+    }
+    if (el.dataset.actInput === 'depFilter') {
+        const v = el.value.toLowerCase();
+        el.parentElement.querySelectorAll('[data-n]').forEach(l => l.style.display = l.dataset.n.includes(v) ? '' : 'none');
+    }
+});
+function route() { const h = (location.hash || '#dashboard').slice(1); UI.view = h || 'dashboard'; UI.nav = false; render(); window.scrollTo?.(0, 0); if (UI.view === 'workflow' && UI.hlMs) {
+    document.getElementById('ms-' + UI.hlMs)?.scrollIntoView({ block: 'center' });
+} }
+window.addEventListener('hashchange', route);
+(async function boot() {
+    try {
+        const c = window.claude;
+        if (c?.use)
+            c.use('downloads').then((d) => { DL = d; }).catch(() => { });
+    }
+    catch { }
+    const saved = await Store.open();
+    if (saved && Array.isArray(saved.projects)) {
+        S.projects = saved.projects.map(migrate);
+        S.activeId = saved.activeId;
+        S.lists = saved.lists || S.lists;
+        S.prefs = saved.prefs || {};
+    }
+    if (!S.projects.length) {
+        const d = demoProject();
+        S.projects.push(d);
+        S.activeId = d.id;
+        save();
+    }
+    if (!S.projects.some((p) => p.id === S.activeId))
+        S.activeId = S.projects[0]?.id || null;
+    route();
+})();
+
+}</script>
+</body></html>
