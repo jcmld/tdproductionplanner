@@ -1,5 +1,5 @@
 // TD PLAN — data model, persistence, project factory and calculations (no DOM here)
-const APP_VERSION = '1.3.1';
+const APP_VERSION = '1.4.0';
 const SCHEMA_VERSION = 2;
 
 const uid = (p = ''): string => p + (crypto && (crypto as any).randomUUID ? (crypto as any).randomUUID() : Date.now().toString(36) + Math.random().toString(36).slice(2));
@@ -62,7 +62,7 @@ function blankProject(name = 'New Production'): any {
     status: 'Planning', archived: false, repo: '', notes: '', reportRev: 'A', createdAt: nowISO(), updatedAt: nowISO(),
     spaces: [], tasks: newTasks(), deliverables: newDeliverables(), milestones: newMilestones(), raci: newRaci(),
     issues: [], activity: [], customSections: [], demo: false,
-    artist: '', phaseLabel: '', elements: [], vendors: [], rider: [], documents: [], labor: [],
+    artist: '', phaseLabel: '', elements: [], vendors: [], rider: [], documents: [], labor: [], schedule: [],
   };
   const k = activePack(); if (k) { p.tasks = packTasks(k); if (k.raci?.length) p.raci = packRaci(k); applyPackDefs(p, k); p.templateVersion = k.version; }
   return p;
@@ -81,7 +81,7 @@ function duplicateProject(src: any): any {
   });
   p.deliverables.forEach((d: any) => { d.spaceId = d.spaceId ? map[d.spaceId] || null : null; if (d.status !== 'Not Applicable') d.status = 'Not Started'; d.assignee = ''; d.due = ''; d.events = []; d.history = []; d.revision = ''; d.approver = ''; });
   p.milestones.forEach((m: any) => { m.techStatus = 'Not Started'; m.approval = null; m.owner = ''; m.due = ''; m.history = []; });
-  p.issues = []; p.rider = []; p.documents = []; p.labor = (p.labor || []).filter((l: any) => l.basis === 'Historical'); p.artist = ''; p.phaseLabel = '';
+  p.issues = []; p.rider = []; p.documents = []; p.schedule = []; p.labor = (p.labor || []).filter((l: any) => l.basis === 'Historical'); p.artist = ''; p.phaseLabel = '';
   (p.elements || []).forEach((e: any) => { e.id = uid('el_'); Object.assign(e, { status: 'Preliminary', techApproval: 'Not Assessed', procurement: 'Not Started', availability: 'Unknown', po: '', installed: 'Not Started', owner: '', sourceDocId: '', history: [] }); });
   const vmap: Record<string, string> = {}; (p.vendors || []).forEach((v: any) => { const n = uid('ve_'); vmap[v.id] = n; v.id = n; Object.assign(v, { quoteStatus: 'None', quoteRef: '', poStatus: 'Not Submitted', po: '', owner: '', history: [] }); });
   (p.elements || []).forEach((e: any) => { e.vendorId = vmap[e.vendorId] || ''; });
@@ -163,7 +163,7 @@ function validateProject(p: any): string[] {
   if (!p.id || typeof p.id !== 'string') e.push('Missing project id.');
   if (!p.name || typeof p.name !== 'string') e.push('Missing event name.');
   ['spaces','tasks','deliverables','milestones','raci','issues','activity'].forEach(k => { if (!Array.isArray(p[k])) e.push(`"${k}" must be a list.`); });
-  ['elements','vendors','rider','documents','labor'].forEach(k => { if (p[k] !== undefined && !Array.isArray(p[k])) e.push(`"${k}" must be a list.`); });
+  ['elements','vendors','rider','documents','labor','schedule'].forEach(k => { if (p[k] !== undefined && !Array.isArray(p[k])) e.push(`"${k}" must be a list.`); });
   if (e.length) return e;
   const spaces = new Set(p.spaces.map((s: any) => s.id)), tasks = new Set(p.tasks.map((t: any) => t.id)), dels = new Set(p.deliverables.map((d: any) => d.id)), ms = new Set(p.milestones.map((m: any) => m.id));
   p.tasks.forEach((t: any) => {
@@ -179,7 +179,7 @@ function validateProject(p: any): string[] {
 }
 function migrate(p: any): any {
   if (!p.schemaVersion) p.schemaVersion = 1;
-  if (p.schemaVersion >= 2 && !Array.isArray(p.labor)) p.labor = [];
+  if (p.schemaVersion >= 2) { if (!Array.isArray(p.labor)) p.labor = []; if (!Array.isArray(p.schedule)) p.schedule = []; }
   if (p.schemaVersion < 2) { ['elements', 'vendors', 'rider', 'documents', 'labor'].forEach(k => { if (!Array.isArray(p[k])) p[k] = []; }); p.artist ??= ''; p.phaseLabel ??= ''; p.schemaVersion = 2; }
   return p;
 }

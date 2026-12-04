@@ -9,6 +9,7 @@ const DOC_CLASSES = ['Historical production information','Current production inf
 const BASIS = ['Current','Historical'];
 const QUOTE = ['None','Requested','Received','Accepted','Superseded'];
 const PO = ['Not Required','Not Submitted','Submitted','Issued'];
+const SCHED_TYPES = ['Load-in','Install','Rehearsal','Show','Strike','Meeting','Check','Crew call','Break','Security','Venue / hotel','Travel','Other'];
 const LABOR_STATUS = ['Historical Reference','Preliminary','Requested','Confirmed','Short','Cancelled','Not Applicable'];
 const PROTECTED: Record<string, (r: any) => boolean> = {
   elements: r => ['Approved','Ordered','Complete'].includes(r.status) || r.techApproval === 'Approved',
@@ -16,6 +17,7 @@ const PROTECTED: Record<string, (r: any) => boolean> = {
   vendors: r => r.quoteStatus === 'Accepted' || r.poStatus === 'Issued',
   documents: r => r.classification === 'Approved decision',
   labor: r => r.status === 'Confirmed',
+  schedule: r => r.locked === 'Locked',
 };
 
 type FieldDef = { k: string; l: string; t: 'text' | 'area' | 'sel' | 'date' | 'ref'; o?: string[]; ref?: string; w2?: boolean };
@@ -44,27 +46,34 @@ const REG: Record<string, { title: string; one: string; sub: string; fields: Fie
       { k: 'provider', l: 'Provider', t: 'text' }, { k: 'crewLead', l: 'Crew lead', t: 'text' }, { k: 'status', l: 'Status', t: 'sel', o: LABOR_STATUS }, { k: 'basis', l: 'Basis', t: 'sel', o: BASIS }, { k: 'year', l: 'Production year', t: 'text' },
       { k: 'owner', l: 'Owner', t: 'text' }, { k: 'sourceDocId', l: 'Source document', t: 'ref', ref: 'documents' }, { k: 'sourceNote', l: 'Source reference', t: 'text' }, { k: 'notes', l: 'Notes', t: 'area', w2: true }],
     cols: ['date', 'position', 'dept', 'qty', 'confirmed', 'reg', 'ot', 'status'], search: ['position', 'provider', 'crewLead', 'notes', 'sourceNote'] },
+  schedule: { title: 'Schedule', one: 'schedule item', sub: 'Production schedule in the venue time zone. Times stay as written in the source; blank times are shown as blank.', status: 'type',
+    fields: [{ k: 'date', l: 'Date', t: 'date' }, { k: 'start', l: 'Start', t: 'text' }, { k: 'end', l: 'End', t: 'text' }, { k: 'activity', l: 'Activity', t: 'text' }, { k: 'type', l: 'Type', t: 'sel', o: SCHED_TYPES },
+      { k: 'dept', l: 'Department', t: 'sel', o: DEPARTMENTS }, { k: 'location', l: 'Location', t: 'text' }, { k: 'area', l: 'Area', t: 'text' }, { k: 'owner', l: 'Owner / by', t: 'text' }, { k: 'locked', l: 'Lock', t: 'sel', o: ['Movable', 'Locked'] },
+      { k: 'basis', l: 'Basis', t: 'sel', o: BASIS }, { k: 'year', l: 'Production year', t: 'text' }, { k: 'sourceDocId', l: 'Source document', t: 'ref', ref: 'documents' }, { k: 'sourceNote', l: 'Source reference', t: 'text' }, { k: 'notes', l: 'Notes', t: 'area', w2: true }],
+    cols: ['date', 'start', 'end', 'activity', 'type', 'dept', 'owner'], search: ['activity', 'notes', 'owner', 'location'] },
   documents: { title: 'Drawings & Documents', one: 'document', sub: 'Document register with classification and traceability. Original files stay where they are; the register links to them.', status: 'classification',
     fields: [{ k: 'title', l: 'Title', t: 'text' }, { k: 'docNo', l: 'Document number', t: 'text' }, { k: 'classification', l: 'Classification', t: 'sel', o: DOC_CLASSES }, { k: 'filename', l: 'Original filename', t: 'text' },
       { k: 'docDate', l: 'Document date', t: 'date' }, { k: 'revision', l: 'Revision', t: 'text' }, { k: 'year', l: 'Production year', t: 'text' }, { k: 'basis', l: 'Basis', t: 'sel', o: BASIS },
       { k: 'dept', l: 'Department', t: 'sel', o: DEPARTMENTS }, { k: 'source', l: 'Source', t: 'text' }, { k: 'received', l: 'File received', t: 'sel', o: ['Referenced — not received', 'Received'] }, { k: 'location', l: 'File location (link)', t: 'text' }, { k: 'notes', l: 'Notes', t: 'area', w2: true }],
     cols: ['docNo', 'title', 'classification', 'docDate', 'revision', 'dept', 'source', 'received'], search: ['title', 'docNo', 'filename', 'source', 'notes'] },
 };
-const LINKCOL: Record<string, string> = { elements: 'name', vendors: 'name', rider: 'item', documents: 'title', labor: 'position' };
+const LINKCOL: Record<string, string> = { elements: 'name', vendors: 'name', rider: 'item', documents: 'title', labor: 'position', schedule: 'activity' };
 const REG_DEFAULTS: Record<string, any> = {
   elements: { dept: 'Production', name: '', qty: '', unit: '', spec: '', vendorId: '', owner: '', basis: 'Current', year: '', status: 'Preliminary', techApproval: 'Not Assessed', procurement: 'Not Started', availability: 'Unknown', po: '', cost: '', installed: 'Not Started', sourceDocId: '', sourceNote: '', notes: '' },
   vendors: { name: '', contact: '', dept: 'Production', scope: '', phone: '', email: '', quoteStatus: 'None', quoteRef: '', poStatus: 'Not Submitted', po: '', owner: '', notes: '' },
   rider: { item: '', dept: 'Production', requirement: '', provided: '', compliance: 'Pending Artist Review', acceptedBy: '', acceptedDate: '', venueApproval: 'Not Assessed', safetyApproval: 'Not Assessed', engineeringApproval: 'Not Assessed', sourceDocId: '', notes: '' },
   labor: { date: '', position: '', dept: 'Labor', qty: '', confirmed: '', callTime: '', reg: '', ot: '', dt: '', rate: '', cost: '', provider: '', crewLead: '', status: 'Preliminary', basis: 'Current', year: '', owner: '', sourceDocId: '', sourceNote: '', notes: '' },
+  schedule: { date: '', start: '', end: '', activity: '', type: 'Other', dept: 'Production', location: '', area: '', owner: '', locked: 'Movable', basis: 'Current', year: '', sourceDocId: '', sourceNote: '', notes: '' },
   documents: { title: '', docNo: '', classification: 'Current production information', filename: '', docDate: '', revision: '', year: '', basis: 'Current', dept: 'Production', source: '', received: 'Referenced — not received', location: '', notes: '' },
 };
 const regChip = (v: string) => { const c = ({ 'Approved': 'ok', 'Complete': 'ok', 'Compliant': 'ok', 'Accepted Exception': 'prog', 'Accepted': 'ok', 'Issued': 'ok', 'Confirmed': 'ok', 'Verified': 'ok', 'Installed': 'ok', 'Ordered': 'prog', 'Blocked': 'bad', 'Rejected': 'bad', 'Non-Compliant': 'bad', 'Shortage': 'bad', 'Required': 'warn', 'Pending': 'warn', 'Pending Verification': 'warn', 'Awaiting Information': 'warn', 'Submitted for Approval': 'warn', 'Pending Artist Review': 'warn', 'Requested': 'warn', 'Not Submitted': 'warn', 'Referenced — not received': 'warn', 'Short': 'bad', 'Cancelled': 'na', 'Historical Reference': 'na', 'Not Applicable': 'na', 'Not Required': 'na' } as any)[v] || 'neu'; return `<span class="chip ${c}">${esc(v || '—')}</span>`; };
-function ensureRegs(p: any) { ['elements', 'vendors', 'rider', 'documents', 'labor'].forEach(k => { if (!Array.isArray(p[k])) p[k] = []; }); if (p.artist === undefined) p.artist = ''; if (p.phaseLabel === undefined) p.phaseLabel = ''; return p; }
+function ensureRegs(p: any) { ['elements', 'vendors', 'rider', 'documents', 'labor', 'schedule'].forEach(k => { if (!Array.isArray(p[k])) p[k] = []; }); if (p.artist === undefined) p.artist = ''; if (p.phaseLabel === undefined) p.phaseLabel = ''; return p; }
 const refName = (p: any, reg: string, id: string) => { if (!id) return ''; const r = (p[reg] || []).find((x: any) => x.id === id); return r ? (r.name || r.title || r.item) : '(missing)'; };
 function cellVal(p: any, key: string, f: FieldDef | undefined, r: any) {
   const v = r[key]; if (!f) return esc(v);
   if (f.t === 'ref') return esc(refName(p, f.ref!, v) || '—');
   if (f.t === 'sel' && (f.o === ITEM_STATUS || f.o === APPROVAL || f.o === PROCUREMENT || f.o === COMPLIANCE || f.o === QUOTE || f.o === PO || f.k === 'received' || f.o === AVAILABILITY || f.o === INSTALL || f.o === LABOR_STATUS)) return regChip(v);
+  if (f.o === SCHED_TYPES) return `<span class="chip ${({ Show: 'ok', Rehearsal: 'prog', 'Load-in': 'warn', Strike: 'warn' } as any)[v] || 'neu'}">${esc(v)}</span>`;
   if (f.t === 'date') return `<span class="nw">${fmtDate(v)}</span>`;
   if (f.t === 'area') return `<span class="small">${esc(String(v || '').slice(0, 140))}${String(v || '').length > 140 ? '…' : ''}</span>`;
   return esc(v || '—');
@@ -82,7 +91,10 @@ function viewRegister(key: string) {
     if (lt === 'grid') return pageHead(d.title, d.sub) + tabsL + viewCrewGrid(p);
     if (lt === 'yoy') return pageHead(d.title, d.sub) + tabsL + viewLaborYoY(p);
     UI._tabsL = tabsL; } else UI._tabsL = '';
-  const tabs = key === 'labor' ? UI._tabsL : key === 'elements' ? `<div class="row"><button class="btn sm ${UI.yoy ? 'ghost' : 'gold'}" data-act="yoy" data-k="0">Register</button><button class="btn sm ${UI.yoy ? 'gold' : 'ghost'}" data-act="yoy" data-k="1">Year-over-year comparison</button></div>` : '';
+  if (key === 'schedule') { const st = UI.stab || 'day'; const T = (k: string, l: string) => `<button class="btn sm ${st === k ? 'gold' : 'ghost'}" data-act="sTab" data-k="${k}">${l}</button>`;
+    UI._tabsS = `<div class="row">${T('day', 'By day')}${T('reg', 'Register')}<button class="btn sm ghost" data-act="icsExport">Export calendar (.ics)</button></div>`;
+    if (st === 'day') return pageHead(d.title, d.sub, `<button class="btn gold" data-act="regAdd" data-k="schedule">Add schedule item</button>`) + UI._tabsS + viewScheduleDays(p); }
+  const tabs = key === 'schedule' ? UI._tabsS : key === 'labor' ? UI._tabsL : key === 'elements' ? `<div class="row"><button class="btn sm ${UI.yoy ? 'ghost' : 'gold'}" data-act="yoy" data-k="0">Register</button><button class="btn sm ${UI.yoy ? 'gold' : 'ghost'}" data-act="yoy" data-k="1">Year-over-year comparison</button></div>` : '';
   if (key === 'elements' && UI.yoy) return pageHead(d.title, d.sub) + tabs + viewYoY(p);
   return pageHead(d.title, d.sub, `<button class="btn gold" data-act="regAdd" data-k="${key}">Add ${esc(d.one)}</button><button class="btn ghost" data-act="regCsv" data-k="${key}">Export CSV</button>`) + tabs +
     `<div class="panel"><div class="tools wrap"><input type="search" id="rq-${key}" data-rf="${key}:q" placeholder="Search" value="${esc(F.q || '')}" aria-label="Search ${esc(d.title)}">
@@ -157,6 +169,35 @@ function viewLaborYoY(p: any) {
     <p class="muted small">To build this year's labor plan from last year, filter the Register tab by Basis = Historical and use Copy to current on the calls you want, or ask for a labor package in a change set.</p></div>`;
 }
 
+// ---------- schedule: by day and ICS ----------
+const t24 = (s: string) => { const m = String(s || '').trim().match(/^(\d{1,2}):(\d{2})(?::\d{2})?\s*(AM|PM)?$/i); if (!m) return ''; let h = +m[1]; if (m[3]) { const pm = m[3].toUpperCase() === 'PM'; if (h === 12) h = pm ? 12 : 0; else if (pm) h += 12; } return String(h).padStart(2, '0') + ':' + m[2]; };
+const srcRow = (r: any) => { const m = String(r.sourceNote || '').match(/Row (\d+)/); return m ? +m[1] : 1e9; };
+function viewScheduleDays(p: any) {
+  const rows = p.schedule.filter((s: any) => s.basis !== 'Historical').slice().sort((a: any, b: any) => a.date.localeCompare(b.date) || (srcRow(a) - srcRow(b)) || (t24(a.start) || '99').localeCompare(t24(b.start) || '99'));
+  if (!rows.length) return `<div class="panel"><p class="muted">No schedule yet. Bring a schedule in through the Import Center or add items here.</p></div>`;
+  const days = Array.from(new Set(rows.map((r: any) => r.date))) as string[]; const today = todayIn(p.timeZone);
+  const span = days.length ? daysBetween(days[0], days[days.length - 1])! + 1 : 0; const gaps = [] as string[];
+  for (let i = 1; i < days.length; i++) { const g = daysBetween(days[i - 1], days[i])!; if (g > 1) gaps.push(`${fmtDate(addDays(days[i - 1], 1))} – ${fmtDate(addDays(days[i], -1))}`); }
+  const wd = (d: string) => new Date(dayNum(d) * 864e5).toLocaleDateString('en-US', { weekday: 'long', timeZone: 'UTC' });
+  return `<div class="panel"><div class="row wrap"><span class="chip neu">${days.length} scheduled days across ${span}</span>${gaps.map(g => `<span class="chip warn">No activity ${g}</span>`).join('')}<span class="chip neu">${rows.filter((r: any) => !r.start).length} items without a time</span></div><p class="muted small">Items keep the running order of the source schedule; untimed items sit where the source puts them.</p></div>` +
+    days.map(d => { const list = rows.filter((r: any) => r.date === d);
+      return `<section class="panel day${d === today ? ' hl' : ''}"><h3>${esc(wd(d))}, ${fmtDate(d)} ${d < today ? '<span class="chip na">past</span>' : d === today ? '<span class="chip ok">today</span>' : `<span class="muted small">in ${daysBetween(today, d)} days</span>`}</h3>
+      <ul class="sched">${list.map((r: any) => `<li class="${['Break', 'Security'].includes(r.type) ? 'dim' : ''}"><span class="tm">${esc(t24(r.start) || r.start || '—')}${r.end ? '–' + esc(t24(r.end) || r.end) : ''}</span><span><button class="lnk" data-act="regEdit" data-k="schedule" data-id="${esc(r.id)}">${esc(r.activity)}</button>${r.owner ? ` <span class="muted small">· ${esc(r.owner)}</span>` : ''}${r.notes ? `<div class="small muted">${esc(r.notes)}</div>` : ''}</span><span>${cellVal(p, 'type', REG.schedule.fields.find(f => f.k === 'type'), r)}</span></li>`).join('')}</ul></section>`; }).join('');
+}
+function scheduleICS(p: any) {
+  const esc2 = (s: string) => String(s || '').replace(/[\\;,]/g, m => '\\' + m).replace(/\n/g, '\\n');
+  const dt = (d: string, t: string) => d.replace(/-/g, '') + 'T' + t.replace(':', '') + '00';
+  const L = ['BEGIN:VCALENDAR', 'VERSION:2.0', 'PRODID:-//TD PLAN//Production Schedule//EN', 'CALSCALE:GREGORIAN', `X-WR-CALNAME:${esc2(p.name)}`, `X-WR-TIMEZONE:${p.timeZone}`];
+  p.schedule.filter((s: any) => s.basis !== 'Historical' && s.date && !['Break', 'Security'].includes(s.type)).forEach((s: any) => {
+    const st = t24(s.start), en = t24(s.end);
+    L.push('BEGIN:VEVENT', `UID:${s.id}@tdplan`, `DTSTAMP:${new Date().toISOString().replace(/[-:]/g, '').slice(0, 15)}Z`);
+    if (st) { L.push(`DTSTART;TZID=${p.timeZone}:${dt(s.date, st)}`); L.push(`DTEND;TZID=${p.timeZone}:${dt(s.date, en && en > st ? en : st)}`); }
+    else { L.push(`DTSTART;VALUE=DATE:${s.date.replace(/-/g, '')}`); }
+    L.push(`SUMMARY:${esc2(s.activity)}`, `LOCATION:${esc2(s.location)}`, `DESCRIPTION:${esc2([s.type, s.owner, s.notes].filter(Boolean).join(' · '))}`, 'END:VEVENT');
+  });
+  L.push('END:VCALENDAR'); return L.join('\r\n');
+}
+
 // ---------- year-over-year ----------
 function viewYoY(p: any) {
   const norm = (s: string) => String(s || '').toLowerCase().replace(/[^a-z0-9]+/g, ' ').trim();
@@ -191,8 +232,8 @@ async function promote(key: string, id: string) {
 
 // ---------- Import Center: change-set staging and review ----------
 // A change set is {kind:'TD-PLAN-CHANGESET', id, title, target:{projectId?|newProject:true}, source:{...}, proposals:[{pid, entity, op, key?, match?, data, summary, source}]}
-const ENTITY_LABEL: any = { labor: 'Labor call', project: 'Project', space: 'Show space', vendor: 'Vendor', element: 'Scope & equipment', rider: 'Rider item', document: 'Document', task: 'Assignment / task', deliverable: 'TD deliverable', issue: 'Issue / risk' };
-const ENTITY_REG: any = { vendor: 'vendors', element: 'elements', rider: 'rider', document: 'documents', labor: 'labor' };
+const ENTITY_LABEL: any = { milestone: 'Milestone', schedule: 'Schedule item', labor: 'Labor call', project: 'Project', space: 'Show space', vendor: 'Vendor', element: 'Scope & equipment', rider: 'Rider item', document: 'Document', task: 'Assignment / task', deliverable: 'TD deliverable', issue: 'Issue / risk' };
+const ENTITY_REG: any = { vendor: 'vendors', element: 'elements', rider: 'rider', document: 'documents', labor: 'labor', schedule: 'schedule' };
 function validateChangeset(cs: any): string[] {
   const e: string[] = [];
   if (!cs || cs.kind !== 'TD-PLAN-CHANGESET') return ['Not a TD PLAN change set (kind must be "TD-PLAN-CHANGESET").'];
@@ -206,6 +247,7 @@ function findTarget(p: any, x: any) {
   if (!p || x.op !== 'update') return null;
   if (x.entity === 'deliverable') return p.deliverables.find((d: any) => d.id === x.match);
   if (x.entity === 'project') return p;
+  if (x.entity === 'milestone') return p.milestones.find((m: any) => m.id === x.match);
   if (x.entity === 'space') return p.spaces.find((sp: any) => sp.id === x.match || sp.name.toLowerCase() === String(x.match).toLowerCase());
   if (x.entity === 'task') return p.tasks.find((t: any) => t.id === x.match || t.name.toLowerCase() === String(x.match).toLowerCase());
   const reg = ENTITY_REG[x.entity]; if (reg) return p[reg].find((r: any) => r.id === x.match || (r.name || r.title || r.item || '').toLowerCase() === String(x.match).toLowerCase());
@@ -320,10 +362,11 @@ const REG_ACTIONS: Record<string, (el: HTMLElement) => any> = {
     else if (!(await confirmDlg('Delete', `Delete “${esc(r.name || r.title || r.item)}”?`, 'Delete', true))) return;
     p[key] = p[key].filter((x: any) => x !== r); ['elements', 'rider'].forEach(k => p[k].forEach((x: any) => { if (x.vendorId === r.id) x.vendorId = ''; if (x.sourceDocId === r.id) x.sourceDocId = ''; })); save(); render(); },
   regCsv: (el) => showExport(P().name + ' ' + REG[el.dataset.k!].title, regCsv(P(), el.dataset.k!), '.csv'),
+  sTab: (el) => { UI.stab = el.dataset.k; render(); }, icsExport: () => showExport(P().name + ' schedule', scheduleICS(P()), '.ics'),
   promote: (el) => promote(el.dataset.k!, el.dataset.id!), lTab: (el) => { UI.ltab = el.dataset.k; render(); },
   yoy: (el) => { UI.yoy = el.dataset.k === '1'; render(); },
   csImport: () => csImport(), csCsv: () => csCsv(), csOpen: (el) => { UI.cs = el.dataset.id; render(); },
   csRemove: async (el) => { const c = S.changesets.find((x: any) => x.id === el.dataset.id); if (!(await confirmDlg('Remove change set', `Remove “${esc(c.title)}” from staging? Accepted changes stay in the production record; pending and deferred proposals are discarded.`, 'Remove', true))) return; S.changesets = S.changesets.filter((x: any) => x !== c); if (UI.cs === c.id) UI.cs = null; save(); render(); },
   csDo: (el) => csDo(el.dataset.k!, el.dataset.id!), csAcceptAll: () => csAcceptAll(),
-  goReg: (el) => { const [key, field, val] = el.dataset.k!.split(':'); (UI.rf ||= {})[key] = { [field]: val }; UI.yoy = false; $('#modal').classList.remove('on'); location.hash = ({ elements: 'scope', vendors: 'vendors', rider: 'rider', documents: 'documents', labor: 'labor' } as any)[key]; if (key === 'labor') UI.ltab = 'reg'; render(); },
+  goReg: (el) => { const [key, field, val] = el.dataset.k!.split(':'); (UI.rf ||= {})[key] = { [field]: val }; UI.yoy = false; $('#modal').classList.remove('on'); location.hash = ({ elements: 'scope', vendors: 'vendors', rider: 'rider', documents: 'documents', labor: 'labor', schedule: 'schedule' } as any)[key]; if (key === 'labor') UI.ltab = 'reg'; render(); },
 };
