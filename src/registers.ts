@@ -206,6 +206,7 @@ function findTarget(p: any, x: any) {
   if (!p || x.op !== 'update') return null;
   if (x.entity === 'deliverable') return p.deliverables.find((d: any) => d.id === x.match);
   if (x.entity === 'project') return p;
+  if (x.entity === 'space') return p.spaces.find((sp: any) => sp.id === x.match || sp.name.toLowerCase() === String(x.match).toLowerCase());
   if (x.entity === 'task') return p.tasks.find((t: any) => t.id === x.match || t.name.toLowerCase() === String(x.match).toLowerCase());
   const reg = ENTITY_REG[x.entity]; if (reg) return p[reg].find((r: any) => r.id === x.match || (r.name || r.title || r.item || '').toLowerCase() === String(x.match).toLowerCase());
   return null;
