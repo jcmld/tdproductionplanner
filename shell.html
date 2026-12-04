@@ -1,6 +1,9 @@
 <!DOCTYPE html>
 <html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
 <title>TD Production Planner</title>
+<link rel="icon" type="image/png" sizes="32x32" href="icons/favicon-32.png"><link rel="icon" type="image/png" sizes="16x16" href="icons/favicon-16.png">
+<link rel="apple-touch-icon" href="icons/apple-touch-icon.png"><link rel="manifest" href="manifest.webmanifest">
+<meta name="apple-mobile-web-app-title" content="TD Plan"><meta name="application-name" content="TD Plan"><meta name="apple-mobile-web-app-capable" content="yes"><meta name="mobile-web-app-capable" content="yes"><meta name="apple-mobile-web-app-status-bar-style" content="black"><meta name="theme-color" content="#101113">
 <link rel="preconnect" href="https://fonts.googleapis.com"><link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&display=swap" rel="stylesheet">
 <style>
 /* VOICE: production control software — calm, dense, exact. IDEA: a show-control console; the event name is the slate.
@@ -12,7 +15,7 @@ a{color:var(--gold)}button,input,select,textarea{font:inherit;color:inherit}
 @media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
 #app{display:grid;grid-template-columns:232px minmax(0,1fr);min-height:100vh}
 #nav{background:var(--nav);border-right:1px solid var(--line);position:sticky;top:0;height:100vh;overflow:auto;padding:14px 10px;display:flex;flex-direction:column;gap:10px;z-index:30}
-.brand b{display:block;color:var(--gold);letter-spacing:.06em;font-size:15px}.brand span{color:var(--mut);font-size:12px}
+.brand{display:flex;gap:10px;align-items:center}.brand img{border-radius:9px;flex:none}.brand span{display:block}.brand b{display:block;color:var(--gold);letter-spacing:.06em;font-size:15px}.brand span{color:var(--mut);font-size:12px}
 #nav nav{display:flex;flex-direction:column;gap:1px}
 #nav a{color:var(--ink);text-decoration:none;padding:8px 10px;border-radius:6px;display:flex;justify-content:space-between;align-items:center;min-height:36px}
 #nav a:hover{background:#222328}#nav a.on{background:#26231c;color:var(--gold);box-shadow:inset 3px 0 0 var(--gold)}

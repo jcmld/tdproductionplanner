@@ -98,7 +98,7 @@ const NAV: [string, string, string][] = [
 ];
 function renderNav() {
   const v = UI.view.startsWith('td-') ? 'deliverables' : UI.view;
-  $('#nav').innerHTML = `<div class="brand"><b>TD PLAN</b><span>Production Planner v${APP_VERSION}</span></div><nav aria-label="Main">` +
+  $('#nav').innerHTML = `<div class="brand"><img src="icons/icon-192.png" alt="" width="40" height="40"><div><b>TD PLAN</b><span>Production Planner v${APP_VERSION}</span></div></div><nav aria-label="Main">` +
     NAV.map(([k, l, r]) => `<a href="#${k}" class="${v === k ? 'on' : ''}"${v === k ? ' aria-current="page"' : ''}>${esc(l)}${r ? `<small class="tag">R${r}</small>` : ''}</a>`).join('') +
     `</nav><p class="store">${Store.mode === 'memory' ? '<b class="warnTxt">Not saved</b> — browser storage unavailable here. Export your projects to keep them.' : 'Saved in this browser only (' + (Store.mode === 'indexeddb' ? 'IndexedDB' : 'localStorage') + '). Not a shared database.'}</p>`;
 }
